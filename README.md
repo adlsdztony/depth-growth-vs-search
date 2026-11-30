@@ -49,6 +49,22 @@ the width-400 result does not carry over unchanged.
 Mean ± standard error. All numbers are produced by `analysis/make_figures.py` and stored in
 `results/summary.json`.
 
+## Equal training-step budget (3M steps per strategy)
+
+We replayed a single-round depth search from the published logs. It spends 0.5M training
+steps on each of depths 1–4, selects a depth by validation success and spends the remaining
+1M steps on that run. Grow 1→4 trains a single policy for the full 3M steps.
+
+| Width | Grow 1→4 success | Search success | Paired difference (95% CI), pp | Learner PFLOP, grow / search |
+| --- | ---: | ---: | ---: | ---: |
+| 400 | 87.6% | 73.0% | +14.6 [11.2, 18.0] | 0.201 / 0.189 |
+| 128 | 76.2% | 61.8% | +14.4 [4.8, 24.0] | 0.112 / 0.111 |
+
+Grow 1→4 scored higher in all five paired seeds at both widths. This comparison matches
+training environment steps for the specified search allocation. At width 400, growth uses
+about 6.5% more estimated learner FLOPs. See the [protocol, per-seed results and replay
+script](extras/mt10-equal-budget/README.md).
+
 ## Repository layout
 
 | Path | Content |
