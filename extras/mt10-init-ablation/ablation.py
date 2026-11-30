@@ -31,6 +31,10 @@ def read_json(path):
     return json.loads(path.read_text())
 
 
+def read_jsonl(path):
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
 def write_json(path, value):
     pending = path.with_suffix(".tmp")
     pending.write_text(json.dumps(value, indent=2, allow_nan=False) + "\n")
@@ -166,12 +170,12 @@ def audit(repo, manifest, case, state_path):
     ):
         raise ValueError(f"{campaign}: unexpected endpoint or source metadata")
     logs = state_path.parent
-    events = [json.loads(line) for line in (logs / "growth_events.jsonl").read_text().splitlines()]
+    events = read_jsonl(logs / "growth_events.jsonl")
     if [(e["training_steps"], e["kind"], e["hidden_depth"]) for e in events] != [
         (step, arm, depth) for step, depth in zip(GROW_AT, (2, 3, 4))
     ]:
         raise ValueError(f"{campaign}: expected the three scheduled insertions")
-    metrics = [json.loads(line) for line in (logs / "metrics.jsonl").read_text().splitlines()]
+    metrics = read_jsonl(logs / "metrics.jsonl")
     if [row["training_steps"] for row in metrics] != list(range(ROLLOUT, STEPS + 1, ROLLOUT)):
         raise ValueError(f"{campaign}: missing or duplicate rollout metrics")
     success = state["final_success"]
@@ -224,6 +228,62 @@ def report(repo, out):
     }
 
 
+def export_results(repo, out):
+    summary = report(repo, out)
+    task_names = None
+    test_goals = 10
+    runs = []
+    for (seed, arm), path in sorted(finished_cases(out).items()):
+        state = read_json(path)
+        if task_names is None:
+            task_names = state["task_names"]
+        if state["task_names"] != task_names or state["test_goal_count_per_task"] != test_goals:
+            raise ValueError(f"{path.parent}: unexpected task order or held-out goal count")
+        evaluations = read_jsonl(path.with_name("evaluations.jsonl"))
+        if [row["training_steps"] for row in evaluations] != list(range(0, STEPS + 1, EVAL_EVERY)):
+            raise ValueError(f"{path.parent}: unexpected evaluation schedule")
+        panels = []
+        for row in evaluations:
+            episodes = row["episode_success"]
+            if len(episodes) != 3 * test_goals:
+                raise ValueError(f"{path.parent}: unexpected evaluation episode count")
+            held_out = episodes[-test_goals:]
+            if any(len(goal) != len(task_names) or set(goal) - {0, 1} for goal in held_out):
+                raise ValueError(f"{path.parent}: invalid held-out outcomes")
+            if not math.isclose(sum(map(sum, held_out)) / (test_goals * len(task_names)), row["success_test"]):
+                raise ValueError(f"{path.parent}: logged held-out score differs from episode outcomes")
+            panels.append({
+                "training_steps": row["training_steps"],
+                "held_out_outcomes": ["".join(str(int(value)) for value in goal) for goal in held_out],
+            })
+        if evaluations[-1]["success_test"] != state["final_success"]:
+            raise ValueError(f"{path.parent}: held-out endpoint differs from state.json")
+        runs.append({
+            "seed": seed,
+            "initialization": arm,
+            "run_id": state["run_id"],
+            "successful_attempt": int(path.parents[2].name.rsplit("-", 1)[-1]),
+            "critic_parameters": state["critic_parameters"],
+            "rollout_actor_parameters": [
+                row["actor_parameters"] for row in read_jsonl(path.with_name("metrics.jsonl"))
+            ],
+            "evaluations": panels,
+            "insertions": [
+                {key: event[key] for key in (
+                    "training_steps", "kind", "hidden_depth", "mean_max_error", "std_max_error",
+                    "critic_max_error", "survivor_adam_preserved", "critic_tensors_preserved",
+                )}
+                for event in read_jsonl(path.with_name("growth_events.jsonl"))
+            ],
+        })
+    return {
+        "summary": summary,
+        "held_out_goals_per_task": test_goals,
+        "task_names": task_names,
+        "runs": runs,
+    }
+
+
 def train(repo, out, device):
     pins = check_dependencies(repo / "runner" / "resolved.lock")
     uuid = gpu_uuid(device)
@@ -269,6 +329,8 @@ def main():
     train_args.add_argument("--gpu", default="0", help="NVIDIA device index or UUID, default 0")
     report_args = sub.add_parser("report")
     report_args.add_argument("--out", type=Path, required=True)
+    export_args = sub.add_parser("export")
+    export_args.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     repo = args.repo.resolve()
     try:
@@ -283,7 +345,8 @@ def main():
         if args.command == "train":
             train(repo, out, args.gpu)
         else:
-            print(json.dumps(report(repo, out), indent=2, allow_nan=False))
+            data = report(repo, out) if args.command == "report" else export_results(repo, out)
+            print(json.dumps(data, indent=2, allow_nan=False))
     except subprocess.CalledProcessError as exc:
         details = (exc.stderr or exc.stdout or "").strip()
         parser.exit(1, f"{exc}\n{details}\n")

@@ -65,6 +65,18 @@ training environment steps for the specified search allocation. At width 400, gr
 about 6.5% more estimated learner FLOPs. See the [protocol, per-seed results and replay
 script](extras/mt10-equal-budget/README.md).
 
+## Matched initialization ablation (width 400)
+
+We reran the Grow 1→4 schedule with identity and random initialization at all three
+insertions, using one runner snapshot and five paired seeds. At 3M steps, held-out
+success was **84.4% with identity** and **73.8% with random initialization**. Identity
+scored higher in all five pairs. The mean paired difference was **+10.6 percentage
+points** (95% CI [1.9, 19.3]), at 0.201 estimated learner PFLOP per run for either arm.
+
+The two arms matched on every held-out episode at the evaluation before the first
+insertion. Identity preserved the action mean at all 15 insertions on the logged
+probes. See the [protocol, per-seed results and evidence](extras/mt10-init-ablation/README.md).
+
 ## Repository layout
 
 | Path | Content |
