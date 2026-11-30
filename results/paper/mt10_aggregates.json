@@ -1,0 +1,104 @@
+{
+  "widths": [
+    {
+      "width": 128,
+      "strategies": {
+        "grow_to_depth_four": {
+          "n": 5,
+          "success_pct": 76.2,
+          "learner_pflop": 0.11235063,
+          "steps": 3000000
+        },
+        "fixed_depth_four": {
+          "n": 5,
+          "success_pct": 74.6,
+          "learner_pflop": 0.117280422,
+          "steps": 3000000
+        },
+        "full_grid_search": {
+          "n": 5,
+          "success_pct": 81.0,
+          "learner_pflop": 0.43999452,
+          "steps": 12000000
+        },
+        "successive_halving": {
+          "n": 5,
+          "success_pct": 77.8,
+          "learner_pflop": 0.206114139,
+          "steps": 5500000
+        },
+        "equal_step_search_replay": {
+          "n": 5,
+          "success_pct": 61.8,
+          "learner_pflop": 0.1114549884,
+          "steps": 3000000
+        }
+      },
+      "equal_step_search_comparison": {
+        "n": 5,
+        "grow_minus_search_pp": 14.399999999999997,
+        "paired_95_ci_pp": [
+          4.838380972501721,
+          23.961619027498273
+        ],
+        "wins": 5,
+        "pilot_steps_per_depth": 500000,
+        "winner_steps": 1500000
+      }
+    },
+    {
+      "width": 400,
+      "strategies": {
+        "grow_to_depth_four": {
+          "n": 5,
+          "success_pct": 87.6,
+          "learner_pflop": 0.20111511,
+          "steps": 3000000
+        },
+        "fixed_depth_four": {
+          "n": 5,
+          "success_pct": 88.0,
+          "learner_pflop": 0.24850791,
+          "steps": 3000000
+        },
+        "full_grid_search": {
+          "n": 5,
+          "success_pct": 89.0,
+          "learner_pflop": 0.71108604,
+          "steps": 12000000
+        },
+        "successive_halving": {
+          "n": 5,
+          "success_pct": 85.2,
+          "learner_pflop": 0.359710715,
+          "steps": 5500000
+        },
+        "equal_step_search_replay": {
+          "n": 5,
+          "success_pct": 73.0,
+          "learner_pflop": 0.18877495,
+          "steps": 3000000
+        }
+      },
+      "equal_step_search_comparison": {
+        "n": 5,
+        "grow_minus_search_pp": 14.600000000000001,
+        "paired_95_ci_pp": [
+          11.245208615073338,
+          17.954791384926665
+        ],
+        "wins": 5,
+        "pilot_steps_per_depth": 500000,
+        "winner_steps": 1500000
+      },
+      "historical_depth_three_identity_minus_random": {
+        "n": 5,
+        "mean_pp": 8.6,
+        "paired_95_ci_pp": [
+          3.74,
+          13.46
+        ]
+      }
+    }
+  ]
+}

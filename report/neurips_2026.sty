@@ -67,6 +67,12 @@
   \@anonymousfalse
   \newcommand{\@trackname}{\@neuripsordinal\ Conference on Neural Information Processing Systems (NeurIPS \@neuripsyear). Creative AI Track.}
 }
+\newif\if@education\@educationfalse
+\DeclareOption{education}{
+  \@educationtrue
+  \@anonymousfalse
+  \newcommand{\@trackname}{\@neuripsordinal\ Conference on Neural Information Processing Systems (NeurIPS \@neuripsyear). Education Track.}
+}
 
 % For anonymous or non-anonymous
 \newif\if@anonymous\@anonymoustrue
@@ -315,13 +321,14 @@
   \hrule height 1\p@
   \vskip 0.09in%
 }
+
 % create title (includes both anonymized and non-anonymized versions)
 \providecommand{\@maketitle}{}
 \renewcommand{\@maketitle}{%
   \vbox{%
     \hsize\textwidth
     \linewidth\hsize
-    \vskip -0.25in
+    \vskip 0.1in
     \@toptitlebar
     \centering
     {\LARGE\bf \@title\par}
@@ -342,7 +349,7 @@
         \end{tabular}\hfil\linebreak[4]\hfil%
         \begin{tabular}[t]{c}\bf\rule{\z@}{24\p@}\ignorespaces%
       }
-      \begin{tabular}[t]{c}\bf\@author\end{tabular}%
+      \begin{tabular}[t]{c}\bf\rule{\z@}{24\p@}\@author\end{tabular}%
     \fi
     \vskip 0.3in \@minus 0.1in
   }
@@ -383,7 +390,7 @@
 % handle tweaks for camera-ready copy vs. submission copy
 \if@preprint
   \newcommand{\@noticestring}{%
-   %
+    Preprint.%
   }
 \else
   \if@neuripsfinal
@@ -392,7 +399,7 @@
     }
   \else
     \newcommand{\@noticestring}{%
-      Preprint.%
+      Submitted to \@neuripsordinal\/ Conference on Neural Information Processing Systems (NeurIPS \@neuripsyear). Do not distribute.%
     }
 
     % hide the acknowledgements

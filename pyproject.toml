@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "depth-growth"
+version = "0.1.0"
+description = "Paper artifact for compute-matched PPO policy growth and search"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+paper = ["numpy>=1.26,<3", "matplotlib>=3.8,<4", "Pillow>=10,<13"]
+test = ["pytest>=8,<10"]
+
+[project.scripts]
+depth-growth = "depth_growth.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+"depth_growth.backends" = ["PROVENANCE.md", "source.sha256", "mt50/*.yaml", "walker/*.lock"]
+"depth_growth.backends.mt50" = ["*.yaml"]
+"depth_growth.backends.walker" = ["*.lock"]

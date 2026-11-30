@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "output_root": "build/paper",
+  "build_command": "python3 analysis/build_submission.py --output build/paper",
+  "input_root": "results/paper",
+  "artifacts": [
+    {
+      "path": "figures/redesign_main_method.pdf",
+      "recipes": [
+        "mt50_search"
+      ],
+      "inputs": [],
+      "role": "Method schematic; no measured data."
+    },
+    {
+      "path": "figures/redesign_main_result.pdf",
+      "recipes": [
+        "mt50_search"
+      ],
+      "inputs": [
+        "aggregate_learning_curves.csv",
+        "aggregate_learning_curves_metadata.json",
+        "static_residual_aggregate.json"
+      ],
+      "role": "Online means and separate held-out endpoints."
+    },
+    {
+      "path": "figures/redesign_mt50_controls.pdf",
+      "recipes": [
+        "mt50_timing"
+      ],
+      "inputs": [
+        "mt50_controls_aggregate.json"
+      ],
+      "role": "Timing schedules and activation contrasts."
+    },
+    {
+      "path": "figures/redesign_walker_timing.pdf",
+      "recipes": [
+        "walker2d_search"
+      ],
+      "inputs": [
+        "walker_cohort_means.json",
+        "walker_paid_aggregate.json"
+      ],
+      "role": "Timing-cohort means and paid-search controls."
+    },
+    {
+      "path": "tables/mt10_search.csv",
+      "recipes": [
+        "mt10_search"
+      ],
+      "inputs": [
+        "mt10_aggregates.json"
+      ],
+      "role": "Historical full grid, same-final-depth control, and equal-step search replay."
+    },
+    {
+      "path": "tables/mt10_search_rows.tex",
+      "recipes": [
+        "mt10_search"
+      ],
+      "inputs": [
+        "mt10_aggregates.json"
+      ],
+      "role": "Paper table fragment; archived full learner budget, displayed at manuscript precision."
+    },
+    {
+      "path": "tables/mt10_initialization.csv",
+      "recipes": [],
+      "inputs": [
+        "mt10_initialization_matched.json"
+      ],
+      "role": "Independent matched Grow 1\u21924 initialization rerun; separate from the historical MT10 growth-versus-search cohort."
+    },
+    {
+      "path": "tables/mt50_search.csv",
+      "recipes": [
+        "mt50_search"
+      ],
+      "inputs": [
+        "aggregate_learning_curves.csv",
+        "aggregate_learning_curves_metadata.json",
+        "static_residual_aggregate.json"
+      ],
+      "role": "Held-out endpoints."
+    },
+    {
+      "path": "tables/mt50_allocation.csv",
+      "recipes": [
+        "mt50_search"
+      ],
+      "inputs": [
+        "numeric_tables.json"
+      ],
+      "role": "Charged compute, transitions, and deployment costs; paper display precision."
+    },
+    {
+      "path": "tables/mt50_timing.csv",
+      "recipes": [
+        "mt50_timing"
+      ],
+      "inputs": [
+        "mt50_controls_aggregate.json"
+      ],
+      "role": "Exploratory timing-grid means."
+    },
+    {
+      "path": "tables/mt50_controls.csv",
+      "recipes": [
+        "mt50_timing"
+      ],
+      "inputs": [
+        "mt50_controls_aggregate.json"
+      ],
+      "role": "Activation and second-insertion contrasts."
+    },
+    {
+      "path": "tables/walker2d_search.csv",
+      "recipes": [
+        "walker2d_search"
+      ],
+      "inputs": [
+        "walker_paid_aggregate.json"
+      ],
+      "role": "Original, fresh, and pooled selector cohorts."
+    },
+    {
+      "path": "tables/walker2d_timing.csv",
+      "recipes": [],
+      "inputs": [
+        "numeric_tables.json"
+      ],
+      "role": "Archived timing contrasts, outside training recipes."
+    },
+    {
+      "path": "tables/walker2d_metric.csv",
+      "recipes": [],
+      "inputs": [
+        "numeric_tables.json"
+      ],
+      "role": "Archived metric-triggered contrasts, outside training recipes."
+    }
+  ],
+  "mt10_refresh_command": "python3 analysis/export_mt10_aggregates.py --output results/paper/mt10_aggregates.json"
+}

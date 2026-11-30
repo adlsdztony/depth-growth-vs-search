@@ -1,0 +1,16 @@
+recipe_id = "mt10_growth"
+kind = "training"
+protocol = "mt10"
+backend = "metaworld"
+description = "Native MT10 identity insertion, width 400"
+cost_model = "estimated_learner_flops_or_equal_training_steps"
+strategies = ["scheduled_growth"]
+
+[evaluation]
+split = "held-out goal configurations"
+
+[options]
+method = "grow"
+depth = 1
+width = 400
+grow_at = [500000, 1000000, 1500000]

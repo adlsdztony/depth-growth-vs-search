@@ -1,0 +1,31 @@
+{
+  "source": {
+    "pr": "https://github.com/adlsdztony/depth-growth-vs-search/pull/2",
+    "commit": "8b62ae20501d044fd4a63c285dd4224f1e12e438",
+    "evidence_path": "extras/mt10-init-ablation/results.json",
+    "contributor": "cedriiiiic",
+    "worker_sha256": "df3518a845a553381bfde7b7d85d2f9b3dcd55cec6784df39c3f96662c354c1b"
+  },
+  "width": 400,
+  "initial_depth": 1,
+  "final_depth": 4,
+  "insertion_steps": [
+    500000,
+    1000000,
+    1500000
+  ],
+  "training_steps_per_run": 3000000,
+  "heldout_episodes_per_arm": 100,
+  "paired_training_runs": 5,
+  "identity_success_pct": 84.4,
+  "random_success_pct": 73.8,
+  "paired_gain_pp": 10.6,
+  "paired_t_interval_95_pp": [
+    1.8817855278352216,
+    19.318214472164776
+  ],
+  "equal_estimated_pflop_per_arm": 0.20111511,
+  "identity_wins": 5,
+  "pre_insertion_exact_pairs": 5,
+  "identity_zero_action_mean_shifts": 15
+}

@@ -1,0 +1,71 @@
+strategy,stream,charged_pf,mean_success_pct,independent_training_runs
+Delayed growth,online_train,0.041727400000,1.800000,2
+Delayed growth,online_train,0.083454800000,4.800000,2
+Delayed growth,online_train,0.125182200000,12.050000,2
+Delayed growth,online_train,0.166909600000,17.550000,2
+Delayed growth,online_train,0.208637000000,22.900000,2
+Delayed growth,online_train,0.250364400000,27.150000,2
+Delayed growth,online_train,0.292091800000,31.200000,2
+Delayed growth,online_train,0.333819200000,33.200000,2
+Delayed growth,online_train,0.375546600000,36.750000,2
+Delayed growth,online_train,0.417274000000,38.950000,2
+Delayed growth,online_train,0.459001400000,41.750000,2
+Delayed growth,online_train,0.500728800000,44.600000,2
+Delayed growth,online_train,0.546256200000,44.950000,2
+Delayed growth,online_train,0.591783600000,47.250000,2
+Delayed growth,online_train,0.637311000000,49.950000,2
+Delayed growth,online_train,0.682838400000,52.600000,2
+Delayed growth,online_train,0.728365800000,53.200000,2
+Delayed growth,online_train,0.773893200000,56.550000,2
+Delayed growth,online_train,0.819420600000,57.950000,2
+Delayed growth,online_train,0.864948000000,59.250000,2
+Delayed growth,online_train,0.910475400000,62.800000,2
+Delayed growth,online_train,0.956002800000,64.650000,2
+Delayed growth,online_train,1.001530200000,66.000000,2
+Delayed growth,online_train,1.035745050000,67.050000,2
+Delayed growth,heldout_final,1.035745050000,67.350000,2
+Fixed depth 2,online_train,0.041727400000,1.800000,2
+Fixed depth 2,online_train,0.083454800000,4.800000,2
+Fixed depth 2,online_train,0.125182200000,12.050000,2
+Fixed depth 2,online_train,0.166909600000,17.550000,2
+Fixed depth 2,online_train,0.208637000000,22.900000,2
+Fixed depth 2,online_train,0.250364400000,27.150000,2
+Fixed depth 2,online_train,0.292091800000,31.200000,2
+Fixed depth 2,online_train,0.333819200000,33.200000,2
+Fixed depth 2,online_train,0.375546600000,36.750000,2
+Fixed depth 2,online_train,0.417274000000,38.950000,2
+Fixed depth 2,online_train,0.459001400000,41.750000,2
+Fixed depth 2,online_train,0.500728800000,44.600000,2
+Fixed depth 2,online_train,0.542456200000,44.950000,2
+Fixed depth 2,online_train,0.584183600000,46.900000,2
+Fixed depth 2,online_train,0.625911000000,48.650000,2
+Fixed depth 2,online_train,0.667638400000,52.100000,2
+Fixed depth 2,online_train,0.709365800000,53.250000,2
+Fixed depth 2,online_train,0.751093200000,53.550000,2
+Fixed depth 2,online_train,0.792820600000,55.000000,2
+Fixed depth 2,online_train,0.834548000000,56.350000,2
+Fixed depth 2,online_train,0.876275400000,58.650000,2
+Fixed depth 2,online_train,0.918002800000,59.800000,2
+Fixed depth 2,online_train,0.959730200000,61.100000,2
+Fixed depth 2,online_train,1.001457600000,62.050000,2
+Fixed depth 2,online_train,1.035398087500,63.150000,2
+Fixed depth 2,heldout_final,1.035398087500,60.800000,2
+Paid depth search,online_train,0.352161900000,12.050000,2
+Paid depth search,online_train,0.393889300000,16.700000,2
+Paid depth search,online_train,0.435616700000,21.250000,2
+Paid depth search,online_train,0.477344100000,26.650000,2
+Paid depth search,online_train,0.519071500000,29.100000,2
+Paid depth search,online_train,0.560798900000,33.450000,2
+Paid depth search,online_train,0.602526300000,37.350000,2
+Paid depth search,online_train,0.644253700000,39.100000,2
+Paid depth search,online_train,0.685981100000,41.850000,2
+Paid depth search,online_train,0.727708500000,45.900000,2
+Paid depth search,online_train,0.769435900000,47.150000,2
+Paid depth search,online_train,0.811163300000,48.450000,2
+Paid depth search,online_train,0.852890700000,50.900000,2
+Paid depth search,online_train,0.894618100000,52.500000,2
+Paid depth search,online_train,0.936345500000,53.500000,2
+Paid depth search,online_train,0.978072900000,55.850000,2
+Paid depth search,online_train,1.019800300000,55.700000,2
+Paid depth search,online_train,1.035571325000,56.300000,2
+Paid depth search,heldout_final,1.035571325000,55.100000,2
