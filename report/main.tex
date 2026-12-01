@@ -1,17 +1,32 @@
 \documentclass{article}
 \usepackage[main,preprint]{neurips_2026}
-\usepackage{fontspec}
-\setmainfont{Liberation Serif}
-\setsansfont{Liberation Sans}
-\usepackage{microtype,graphicx,booktabs,amsmath,amssymb}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\else
+  \usepackage{fontspec}
+  \setmainfont{Liberation Serif}
+  \setsansfont{Liberation Sans}
+\fi
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
 \usepackage[hidelinks]{hyperref}
 \raggedbottom
+\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\floatsep}{5pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+\setlength{\belowcaptionskip}{0pt}
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{5pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayskip}{5pt plus 1pt minus 1pt}%
+}
 
-\makeatletter
-\newenvironment{paperfigure}{\par\addvspace{9pt}\noindent\begin{minipage}{\linewidth}\def\@captype{figure}}{\end{minipage}\par\addvspace{9pt}}
-\newenvironment{papertable}{\par\addvspace{7pt}\noindent\begin{minipage}{\linewidth}\def\@captype{table}}{\end{minipage}\par\addvspace{7pt}}
-\makeatother
 \graphicspath{{figures/}{../figures/}}
+
 \title{Grow Instead of Tune: Function-Preserving Depth Growth for Reinforcement Learning}
 \newcounter{paperalgorithm}
 \newcommand{\equalcontribmark}{\raisebox{.7ex}{\normalfont\scriptsize *}}
@@ -28,223 +43,270 @@
 \endgroup
 
 \begin{abstract}
-When policy depth is uncertain, a fixed compute budget can train one growing policy or search over several fixed ones. We start shallow and add layers within one proximal policy optimization (PPO) run, preserving the action distribution at each insertion \citep{schulman2017ppo}. At matched compute on Meta-World MT50, growth reaches 67.4\% held-out success versus 55.1\% for live search over three full-width depths in two paired comparisons. Training the selected depth directly reaches 60.8\%; the compact architecture reached by growth scores 67.7\% when trained from the start. Growth also beats a Walker2d selector that can choose the same final architecture. On MT10, where we isolate the edit itself, identity insertion improves success by 10.6 percentage points over random initialization on the same schedule. These results make growth a viable way to spend one training budget and give us a way to test when added capacity pays off.
+When policy depth is unknown, a fixed reinforcement learning compute budget faces a fundamental allocation choice: spend compute searching across multiple fixed-depth candidates, or devote the entire budget to one policy that grows during training. We study function-preserving depth growth within a single proximal policy optimization (PPO) run, inserting either identity-initialized hidden layers or zero-initialized bottleneck residual blocks so the action distribution is strictly unchanged at every edit. On Meta-World MT10 ($n=5$ matched starts), growing from depth one to four reaches \textbf{87.6\%} held-out success at 28\% of the estimated compute of full depth search, beating archived equal-transition search replay by \textbf{+14.6 percentage points (pp)} at width 400 and \textbf{+14.4 pp} at width 128; a separate matched initialization cohort ($n=5$) shows identity insertion improves success by \textbf{+10.6 pp} over random initialization (84.4\% vs.\ 73.8\%, 5/5 wins). On Meta-World MT50 under a 1.036-PFLOP cap ($n=6$), delayed growth reaches \textbf{68.2\%} held-out success versus \textbf{50.1\%} for a four-candidate live selector that includes growth's own compact architecture (\textbf{+18.1 pp}, 95\% CI $[13.5, 22.7]$, 6/6 wins), and beats fixed depth two by \textbf{+6.2 pp} (6/6). Training the exact compact actor from initialization reaches \textbf{67.2\%} (+1.0 pp for growth, 95\% CI $[-2.9, 4.9]$, 3/6 wins), separating the clear gain over live search from the uncertain effect of delaying capacity. Holding a two-block MT50 actor fixed, moving only the second rank-50 insertion from 8M to 6M transitions yields \textbf{+1.73 pp} across three fresh starts (3/3 wins). On Walker2d ($n=6$), staged growth averages \textbf{3,322} return versus \textbf{2,964} for two-stage live search (\textbf{+359}, 4/6 wins) and \textbf{3,356} for the exact two-block actor from initialization ($-34$, 3/6). Code and artifacts: \url{https://github.com/adlsdztony/depth-growth-vs-search}.
 \end{abstract}
 
 \section{Introduction}
 
-Choosing a policy's depth and training it draw on the same compute budget. A search compares several candidates, then spends the remaining compute on the winner. Every dropped candidate has used compute that could have trained the returned policy. We argue for a single run that starts with a shallow policy network and adds depth on a schedule.
+Selecting a policy network's depth and training that policy draw from the same compute budget. Standard architecture search—whether via grid sweeps or staged early-stopping schemes such as successive halving \citep{jamieson2016sh,li2018hyperband}—trains multiple candidate networks, scores them on a development set, and continues only the winner. Every floating-point operation spent on rejected candidates is permanently unavailable to the deployed policy. If depth can instead be added \emph{within} a single training run, the entire compute budget can remain concentrated on one learner.
 
-Our insertion leaves the actor's action distribution unchanged, so the next rollout begins with the policy the actor has already learned. Training retains the critic, which estimates return, and the optimizer state for the existing weights. After the edit, updates can use the new parameters to learn behaviors the smaller network could not represent.
+Realizing this single-run alternative in on-policy reinforcement learning (RL) requires preserving the policy across structural edits. Randomly initializing an inserted layer abruptly perturbs the action distribution, invalidating the learned behavior and destabilizing proximal policy optimization (PPO) \citep{schulman2017ppo}. We avoid this disruption by inserting parameters that leave the actor's hidden representation—and hence its action distribution for every state—strictly unchanged at the moment of insertion, while carrying forward the existing actor weights, critic network, optimizer moments, and data collector state. Subsequent PPO updates immediately recruit the new parameters to represent richer behaviors.
 
-On Meta-World's ten-task suite (MT10), preserving the policy improves success by 10.6 percentage points over random insertion with matching insertion times and final depth. We then test whether growing one policy pays off under a fixed budget. On MT50, growth reaches 67.4\% versus 55.1\% for live search over full-width actors. Training the selected two-layer actor directly reaches 60.8\%, and training growth's compact architecture from the start reaches 67.7\%. The first control exposes the price of searching; the second shows what is possible when the architecture is known in advance.
+A central methodological concern in studying growing networks is confounding \emph{architecture selection} with \emph{training trajectory}. If a grown network beats architecture search, how much of the gain reflects avoiding the search procedure, and how much reflects introducing capacity later in training? We study this distinction across three continuous-control benchmarks—Meta-World MT10, Meta-World MT50 \citep{yu2020metaworld,mclean2025metaworldplus}, and MuJoCo Walker2d \citep{todorov2012mujoco}. On MT10, archived fixed-depth runs allow us to compare growth against replayed depth searches, a prespecified depth-four actor, and a separate matched initialization ablation. On MT50 and Walker2d, we run live, compute-capped selectors and pair each live selector with two direct-training controls under the same cap: (i) full-budget training of the \emph{search-selected architecture}, and (ii) training \emph{growth's exact final architecture} from initialization.
 
-We isolate the effect of insertion timing by varying when we add capacity to actors with identical final architectures on MT50. On Walker2d, we give search the option of choosing the same architecture that growth builds.
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.90\linewidth]{fig2-mt50-outcomes.pdf}
+\caption{\textbf{MT50 held-out contrasts under a shared 1.036-PFLOP cap ($n=6$ matched starts, 1,000 paired episodes per start).} Top three rows (teal) compare delayed growth (68.2\%) against compact-inclusive live search (50.1\%), a prespecified depth-2 actor (62.0\%), and growth's exact final compact actor from initialization (67.2\%). The bottom row (blue) compares full-budget direct training of the search-selected architecture (63.0\%) against live search (50.1\%). Points and bars show paired mean gains and 95\% $t$-intervals.}
+\label{fig:mt50-outcomes}
+\end{figure}
 
-\clearpage
-\subsection{Related Work}
-
-\paragraph{Function-preserving network growth.}
-Net2Net and Network Morphism initialize a larger network to compute the same function as the smaller one \citep{chen2016net2net,wei2016morphism}. GradMax uses this freedom to initialize new units so they receive large gradients as soon as they are added \citep{evci2022gradmax}. We use an identity layer and a residual branch whose output is initially zero. Both preserve the distribution of actions at insertion. This continuity lets us study when to add capacity within an ongoing training run.
-
-\paragraph{Capacity during reinforcement learning.}
-GrowNN inserts identity layers into a feature extractor during PPO and tunes hyperparameters with partial training runs on MiniHack and Ant \citep{fehring2025growing}. Our comparison gives growth and search the same total compute to produce one deployable policy. Other work changes capacity to help a policy or value network learn from new experience. Plasticity Injection uses prediction-preserving updates, Neuroplastic Expansion adds and prunes neurons, and Forget-and-Grow expands an off-policy critic while reducing the influence of older replay data \citep{nikishin2023plasticity,liu2025neuroplastic,kang2025fog}. Experiments with deep residual networks also show that depth can change the behaviors learned in goal-conditioned RL \citep{wang2025scaling}. We grow the policy network during PPO and compare insertion schedules that end with the same network.
-
-\paragraph{Selecting architectures under a compute budget.}
-Successive halving ranks candidates after partial training and gives the leading candidates more resources; Hyperband runs several such brackets with different initial allocations \citep{jamieson2016sh,li2018hyperband}. Our search baselines use staged promotion to return one trained policy. The budget pays for every candidate, the evaluations used for selection, and the remaining training of the winner. The same accounting shows how much compute a growing policy can devote to its own updates.
+Figure~\ref{fig:mt50-outcomes} previews our main MT50 result: under a shared 1.036-PFLOP cap, delayed growth beats compact-inclusive live search by \textbf{+18.1 pp} (68.2\% vs.\ 50.1\%, 6/6 starts). Direct full-budget training of the search-selected architecture reaches 63.0\% (+12.8 pp over live search), whereas training growth's exact compact actor from initialization reaches 67.2\% (+1.0 pp for growth, 95\% CI $[-2.9, 4.9]$)—showing that the main advantage is over live search rather than an oracle compact actor. Our contributions are:
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+  \item \textbf{Budget-accounted depth growth vs.\ live search.} Using an explicit FLOP ledger charging all pilots, development evaluations, and winner continuation to one cap, single-run growth beats compact-inclusive live search on MT50 (\textbf{+18.1 pp}, 6/6), leads two-stage search on Walker2d (\textbf{+359} return, 4/6), and beats equal-step search replay on MT10 (\textbf{+14.6 / +14.4 pp} at widths 400 / 128; 5/5 each).
+  \item \textbf{Causal isolation of policy continuity.} On a matched MT10 cohort ($n=5$) holding the $1{\to}4$ schedule fixed, identity insertion improves held-out success by \textbf{+10.6 pp} over random initialization (84.4\% vs.\ 73.8\%, 95\% CI $[1.9, 19.3]$, 5/5 wins), with all 15 edits preserving the probed action mean.
+  \item \textbf{Separation of architecture choice from insertion timing.} Pairing live search with exact-topology controls isolates the search-avoidance gain from delayed capacity introduction; holding a fixed two-block MT50 actor constant, moving only the second rank-50 insertion from 8M to 6M transitions adds \textbf{+1.73 pp} across three fresh matched starts (3/3 wins).
+\end{itemize}
 
 \section{Method}
 
-\begin{paperfigure}
+\begin{figure}[t]
 \centering
-\includegraphics[width=.82\linewidth]{growth-search-schematic.pdf}\\[.55em]
-\includegraphics[width=.91\linewidth]{growth-identity-schematic.pdf}
-\caption{\textbf{Depth selection and depth growth.} Top: selection trains separate fixed-depth candidates; growth changes the depth of a single learner. Bar lengths are schematic. Bottom: the full-width MT10 edit inserts an identity layer after a ReLU, preserving the input to the action head.}
+\includegraphics[width=0.90\linewidth]{fig1-method.pdf}
+\caption{\textbf{Shared-budget depth growth and exact residual insertion.} \textbf{(A)} Under a common cap $B$, live search spends compute screening candidates (pilots and dev scoring, hatched) before continuing one survivor; depth growth concentrates all updates on one actor. \textbf{(B)} On MT50 and Walker2d, a bottleneck residual branch with $U=0$ preserves the action-head input at insertion while admitting immediate gradient flow into $U$.}
 \label{fig:method}
-\end{paperfigure}
+\end{figure}
 
 \subsection{Function-preserving layer insertion}
 
-Let \(h\) be the output of a ReLU layer in the actor. Inserting a layer with identity weights and zero bias gives \(\operatorname{ReLU}(Ih)=h\), since \(h\) is nonnegative. Its output therefore agrees with that of the original actor at insertion. Subsequent updates train the new layer along with the existing parameters. Figure~\ref{fig:method} shows this edit for the full-width MT10 actor.
+Decompose a stochastic actor into a hidden feature mapping $h(s) \in \mathbb{R}^d$ followed by an action head that outputs the action distribution $\pi(\cdot \mid h(s))$. A structural edit is \emph{function-preserving} if the enlarged trunk produces $h_{\mathrm{new}}(s) = h(s)$ for every state $s$ immediately after the edit. Because the action head receives identical inputs, $\pi_{\mathrm{new}}(\cdot \mid s) = \pi(\cdot \mid s)$ identically at insertion. This decouples the immediate effect of modifying the network graph from the subsequent effect of optimizing the added parameters.
 
-\subsection{Compact implementation for MT50}
-
-A full-width insertion adds \(d^2\) matrix weights at hidden width \(d\). A bottleneck residual adds capacity at lower cost in MT50. At width \(d=400\), the edit replaces the last hidden activation \(h\) by
+In our full-width MT10 actors, $h(s)$ is the post-activation output of a ReLU layer, so $h(s) \ge 0$ entrywise. Inserting a bias-free linear layer initialized to the identity matrix $I \in \mathbb{R}^{d \times d}$ followed by ReLU yields
 \begin{equation}
-  h_{\mathrm{new}}=h+U\,\operatorname{ReLU}(Dh),
-  \qquad D\in\mathbb{R}^{r\times d},\quad U\in\mathbb{R}^{d\times r}.
+  h_{\mathrm{new}} = \operatorname{ReLU}(I h) = h,
+  \label{eq:identity}
+\end{equation}
+preserving the actor's action mean and standard deviation exactly at insertion (illustrated in Appendix~\ref{app:mt10}, Figure~\ref{fig:mt10-identity-edit}). Subsequent PPO updates optimize both the inserted layer and all incumbent weights jointly.
+
+\subsection{Compact bottleneck residual insertion}
+
+A full-width layer adds $d^2$ matrix parameters (160,000 at $d=400$). To expand actor capacity at lower training and inference cost on MT50 and Walker2d, we insert a bottleneck residual block before the action head:
+\begin{equation}
+  h_{\mathrm{new}} = h + U\,\operatorname{ReLU}(Dh),
+  \qquad D \in \mathbb{R}^{r \times d},\quad U \in \mathbb{R}^{d \times r},
   \label{eq:residual}
 \end{equation}
-Here \(r\) is the width of the branch's bottleneck, and we refer to it as the rank. We initialize \(U\) to zero and initialize \(D\) with nonzero weights. The action mean and scale are unchanged at insertion, and the critic is untouched. A rank-100 block adds 80,000 matrix weights, as do two serial rank-50 blocks. Walker2d uses the same edit at width 256 and rank 32 per block.
+where $r < d$ denotes the bottleneck rank. We initialize the down-projection $D$ with standard nonzero weights and set the up-projection $U = 0$ (both bias-free). At insertion, $U\,\operatorname{ReLU}(Dh) = 0$ for all $h$, leaving the policy distribution unchanged while keeping the critic untouched. At width $d=400$ on MT50, a single rank-100 block adds 80,000 matrix weights (half a full-width layer); two serial rank-50 blocks add the same 80,000 weights while exposing two separate insertion times. On Walker2d ($d=256$), each residual block uses rank $r=32$.
 
-\subsection{Growth schedule and training procedure}
+\paragraph{Immediate gradient flow.}
+Zeroing only $U$ while keeping $D$ nonzero avoids the saddle point of all-zero initialization. Let $g = \nabla_{h_{\mathrm{new}}} \mathcal{L}$ be the PPO loss gradient at the input to the action head. On the very first gradient step after insertion,
+\begin{equation}
+  \nabla_U \mathcal{L} = g\,\operatorname{ReLU}(Dh)^\top,
+\end{equation}
+which is generically nonzero whenever $\operatorname{ReLU}(Dh)$ has active units. Once $U$ moves away from zero on that first step, $\nabla_D \mathcal{L}$ becomes nonzero on the next update. Thus, the edit guarantees exact policy continuity while immediately unlocking trainable capacity (Figure~\ref{fig:method}B).
 
-The schedule lists the collection boundaries at which layers or residual blocks enter the actor. It specifies the first insertion, whether subsequent blocks enter together or one at a time, and how much training remains after each edit. We apply the edit between PPO rounds (each round collects experience and then updates the networks). We retain existing parameter values and optimizer moments, the critic, and the sampler. Algorithm~\ref{alg:growth} shows where this edit enters PPO.
+\subsection{Growth schedule and integration with PPO}
 
-\begin{papertable}
+A growth schedule specifies the PPO collection boundaries at which layers or residual blocks enter the actor, whether multiple blocks enter jointly or sequentially, and the remaining training budget after each edit. Edits are applied strictly between PPO rounds—after the updates of one round finish and before the next rollout begins—so the first rollout after an edit collects on-policy trajectories from the exact preserved policy. All incumbent actor weights, critic parameters, Adam first/second moments \citep{kingma2015adam}, and environment sampler states are carried forward intact; fresh zero-initialized Adam moments are created only for the newly inserted parameters (Algorithm~\ref{alg:growth}).
+
+\begin{table}[t]
+\centering
 \refstepcounter{paperalgorithm}\label{alg:growth}
-\hrule\vspace{4pt}
-\textbf{Algorithm \thepaperalgorithm}\quad PPO with scheduled depth growth\par
-\vspace{3pt}\hrule\vspace{4pt}
-\textbf{Input:} Insertion schedule and training budget.\par
-\begin{tabular}{@{}r@{\hspace{.65em}}p{.92\linewidth}@{}}
-1 & Initialize a shallow actor, its critic, and optimizer.\\
-2 & \textbf{while} the training limit permits another PPO round \textbf{do}\\
-3 & \quad \textbf{if} an insertion is due at this round boundary \textbf{then}\\
-4 & \qquad Insert the layer or block using the function-preserving initialization above.\\
-5 & \qquad Keep existing weights, optimizer state, and the data collector's state.\\
-6 & \qquad Initialize optimizer state for the added weights.\\
-7 & \quad Collect experience with the current actor and update both networks with PPO.\\
-8 & \textbf{return} the trained actor.
+\begin{minipage}{\linewidth}
+\hrule\vspace{3pt}
+\textbf{Algorithm~\thepaperalgorithm}\quad PPO with scheduled function-preserving depth growth\par
+\vspace{2pt}\hrule\vspace{3pt}
+\textbf{Input:} Insertion schedule $\mathcal{S}$, compute budget $B$, initial shallow actor $\pi_0$, critic $V_0$.\par\vspace{1pt}
+\begin{tabular}{@{}r@{\hspace{.6em}}p{.94\linewidth}@{}}
+1 & Initialize shallow actor parameters $\theta$, critic parameters $\phi$, and Adam optimizer state $\mathcal{O}$.\\
+2 & \textbf{while} remaining compute budget permits a rollout collection and at least one PPO epoch \textbf{do}\\
+3 & \quad \textbf{if} current round boundary is in $\mathcal{S}$ \textbf{then} insert layer (Eq.~\ref{eq:identity}) or residual block (Eq.~\ref{eq:residual}) with function-preserving init; retain $\theta$, $\phi$, incumbent Adam moments $\mathcal{O}$, and sampler state; initialize zero Adam moments for new weights.\\
+4 & \quad Collect on-policy rollouts with the current actor and update actor and critic with PPO.\\
+5 & \textbf{return} trained actor $\pi$.
 \end{tabular}
-\par\vspace{4pt}\hrule
-\end{papertable}
+\par\vspace{3pt}\hrule
+\end{minipage}
+\end{table}
 
 \section{Experimental Setup}
 
 \subsection{Benchmarks and comparison arms}
 
-\paragraph{Meta-World MT10.}
-A shared actor learns the ten manipulation tasks in Figure~\ref{fig:tasks} \citep{yu2020metaworld} with 30 training, 10 development, and 10 held-out goal configurations per task. We compare fixed depths one to four and schedules that add layers to a depth-one actor. The depth-four schedule inserts at 0.5M, 1M, and 1.5M environment steps and trains for 3M steps. The historical comparison uses widths 128 and 400. A separate width-400 experiment holds the depth-four schedule fixed and compares identity with random insertion.
+We evaluate growth across three benchmarks spanning multi-task robotic manipulation and continuous locomotion. Table~\ref{tab:setup-matrix} summarizes the experimental matrix across suites, architectures, search menus, and replication counts. Full hyperparameters and implementation details appear in Appendix~\ref{app:implementation}.
 
-\begin{paperfigure}
+\begin{table}[t]
 \centering
-\includegraphics[width=.78\linewidth]{static/mt10_real.png}
-\caption{\textbf{The ten Meta-World MT10 tasks.} A single policy learns to reach, manipulate objects, and operate articulated fixtures. These renders illustrate the tasks; the policy uses state observations.}
-\label{fig:tasks}
-\end{paperfigure}
+\caption{\textbf{Summary of experimental benchmarks and protocols.} Matched starts share training seeds, evaluation conditions (shared held-out goals or resets), and identical pre-edit weights or initialization where the architectures coincide. MT10 uses archived trajectory replay with estimated FLOPs; MT50 and Walker2d run live selection under exact dense-matmul FLOP caps.}
+\label{tab:setup-matrix}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llllccc@{}}
+\toprule
+Benchmark & Actor edit & Live / replay search menu & Budget cap & $n$ & Held-out eval. & Metric \\
+\midrule
+MT10 & Full-width identity & Replayed fixed depths $\{1,2,3,4\}$ & 3M steps / est.\ PF & 5 & 10 goals/task & Success (\%) \\
+MT10 init & Full-width identity vs.\ rand. & Fixed $1{\to}4$ schedule & 3M steps (0.201 PF) & 5 & 100 episodes & Success (\%) \\
+MT50 main & Rank-100 residual at 6M & Live $4{\to}2{\to}1$: $\{d_2, d_3, d_5, \text{compact}\}$ & 1.036 PFLOPs & 6 & 1,000 resets & Success (\%) \\
+MT50 timing & Two rank-50 residuals & Fixed final arch.\ (4M/6M vs.\ 4M/8M) & 1.036 PFLOPs & 3 & 1,000 resets & Success (\%) \\
+Walker2d & Two rank-32 residuals & Live $3{\to}2{\to}1$: $\{0, 1, 2\}$ blocks & 2.190 TFLOPs & 6 & 10 resets & Raw return \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Meta-World MT10.}
+A shared state-observation actor learns ten manipulation tasks \citep{yu2020metaworld} (Appendix~\ref{app:mt10}, Figure~\ref{fig:tasks}) split into 30 training, 10 development, and 10 held-out goal configurations per task. Across widths $d \in \{128, 400\}$, we compare fixed depths $1$--$4$ against $1{\to}4$ growth inserting identity layers at 0.5M, 1.0M, and 1.5M steps (3M total), alongside three archived search replays selected by development goals: full grid search, successive halving ($4{\to}2{\to}1$), and an equal-transition replay (0.5M steps per depth plus 1.0M on the winner; 3M total). A separate matched width-400 cohort ($n=5$) holds the $1{\to}4$ schedule fixed and compares identity against random initialization.
 
 \paragraph{Meta-World MT50.}
-We use a width-400 actor and a fixed three-layer critic. The primary growth strategy adds one rank-100 block at 6M transitions. Live search evaluates equal-compute pilots with two, three, and five full-width hidden layers. We score them on a separate development panel and continue training the winning candidate without restarting it. The two controls train a prespecified depth-two actor and the compact actor from initialization. The timing experiment uses two rank-50 blocks and holds the first insertion at 4M while moving the second between 6M and 8M. A separate follow-up compares the 4M/6M schedule with both blocks present from initialization.
+A width-400 ReLU actor with a fixed three-layer critic learns all 50 Meta-World v2 tasks \citep{mclean2025metaworldplus}. Delayed growth starts at depth two and inserts one rank-100 residual block at 6M transitions. The four-candidate live selector includes \emph{growth's own compact final actor} alongside full-width depths $\{2,3,5\}$, running two-stage promotion ($4{\to}2{\to}1$) on distinct 250-episode development panels and continuing the winner in place. Under the same 1.036-PFLOP cap, we evaluate direct-training controls for depth two, the exact compact actor from initialization, and each start's search-selected architecture (an earlier $n=2$ full-width $3{\to}1$ cohort appears in Appendix~\ref{app:mt50-controls}). To isolate timing from topology, a fresh $n=3$ study uses two rank-50 blocks, fixing the first insertion at 4M and moving the second between 6M and 8M.
 
 \paragraph{Walker2d.}
-We test transfer with staged residual insertion and a search menu that includes zero, one, or two blocks present from initialization. Single-stage search evaluates all three candidates and continues one. Two-stage search evaluates earlier, continues two, and then chooses one. Both schemes train the winning learner in place. The three fresh comparisons share a cap of approximately 2.190 TFLOPs; Appendix~\ref{app:walker-paid} describes the candidate budgets and complete controls.
+To test transfer to single-task locomotion in Tianshou PPO (width 256, rank-32 blocks), staged growth inserts blocks at rounds 32 and 96, while two-stage live search ($3{\to}2{\to}1$) screens $\{0, 1, 2\}$-block static actors and continues the winner in place. We compare growth against live search, direct full-budget training of the selected actor, and direct training of the exact two-block actor across $n=6$ matched starts (earlier $n=3$ cohorts appear in Section~\ref{sec:walker} and Appendix~\ref{app:walker-paid}).
 
-\subsection{Budget and evaluation}
+\subsection{Compute accounting and evaluation protocol}
 
-For candidate \(i\), let \(L_i\) be the training cost through its final selection stage and \(E_i\) the cost of its development evaluations, both measured in floating-point operations (FLOPs). The winner \(i^\star\) continues training for \(L^+_{i^\star}\) FLOPs. The strategy charge is
+For each candidate $i$, let $L_i$ denote its learner training FLOPs up to its final selection boundary, $E_i$ its development-panel actor forward FLOPs, and $L^+_{i^\star}$ the winner's continuation FLOPs. Every strategy obeys the shared cap $B$:
 \begin{equation}
- C_{\mathrm{search}}=\sum_i (L_i+E_i)+L^+_{i^\star}\leq B.
- \label{eq:cost}
+  C_{\mathrm{search}} = \sum_i (L_i + E_i) + L^+_{i^\star} \le B,
+  \label{eq:cost}
 \end{equation}
-Growth and fixed controls train one learner under the same cap \(B\). In MT50 and Walker2d we count FLOPs in the learner's dense matrix multiplications, including the policy evaluations used to select a candidate. A TFLOP is one trillion operations; a PFLOP is one quadrillion. MT10 uses the historical parameter-based estimate with a separate accounting convention (Appendix~\ref{app:mt10}).
+while growth and direct controls spend $C \le B$ on one learner, isolating the \emph{selection overhead} $\Delta_{\mathrm{search}} = C_{\mathrm{search}} - (L_{i^\star} + L^+_{i^\star})$ spent on discarded pilots and scoring. On MT50 and Walker2d, we count exact dense matrix-multiplication FLOPs in learner forward/backward passes and development evaluations (Appendix~\ref{app:implementation}, Eq.~\ref{eq:mt50-ledger}; 1~TFLOP $= 10^{12}$ ops, 1~PFLOP $= 10^{15}$ ops); MT10 uses its historical parameter-based estimate (Appendix~\ref{app:mt10}) on a separate scale.
 
-In the search strategies, development scores determine which learner continues. Held-out evaluations measure its success on MT10 and MT50 and its raw return on Walker2d. In MT50, the policies in each comparison face the same 1,000 held-out episodes, matched by task, goal, and simulator reset. The development panel uses separate resets drawn from the same tasks and goals. Online MT50 success describes episodes completed during collection. We display online and held-out scores separately. Independent training starts determine replication counts; paired resets reduce evaluation noise within each comparison.
+Development panels drive selection exclusively; held-out evaluations never influence training or selection. On MT50, all arms within a start face the same 1,000 held-out episodes matched by task, goal, and reset key, with online rollout curves kept separate from held-out endpoints. Independent matched starts ($n$) serve as the statistical unit for all paired $t$-intervals \citep{agarwal2021precipice}, computed prior to display rounding.
 
-\clearpage
-\section{Results and Analysis}
+\section{Results}
 
-\subsection{Growth versus depth search on MT10}
+\subsection{MT10: compute efficiency and policy continuity}\label{sec:mt10}
 
-
-
-At width 400, growth to depth four reaches \textbf{87.6\%} held-out success at 0.201 estimated PFLOPs. Full grid search returns a policy with 89.0\% success at 0.711 estimated PFLOPs, and successive halving returns 85.2\% at 0.360. Figure~\ref{fig:mt10-search} shows the success of the policy available at each observed compute checkpoint. Growth comes within 1.4 points of grid search at 28\% of the estimated compute. At width 128, the gap is 4.8 points at 26\% of grid compute (Appendix~\ref{app:mt10}).
-
-\begin{paperfigure}
+\begin{figure}[t]
 \centering
-\includegraphics[width=.86\linewidth]{w400/anytime_flops.png}
-\caption{\textbf{MT10 success versus estimated compute at width 400.} The curves summarize five paired training starts. Search curves replay archived trajectories and charge the training of all candidates used by each strategy. The plotted budget is the historical MT10 estimate.}
+\includegraphics[width=0.91\linewidth]{fig3-mt10-compute.pdf}
+\caption{\textbf{MT10 held-out success versus estimated learner compute ($n=5$ matched starts).} Growth ($1{\to}4$ at 0.5M, 1M, 1.5M steps) approaches full four-depth grid search at 26--28\% of its estimated compute and tracks or exceeds prespecified fixed depth 4 at lower compute across both widths. Growth beats equal-step replay at both widths and uses less compute than successive halving. Endpoint bars denote $\pm 1$ SE across starts.}
 \label{fig:mt10-search}
-\end{paperfigure}
+\end{figure}
 
-\paragraph{Preserving the policy at insertion.}
-To isolate the value of preserving the policy, we add the same layers at the same times and vary only their initialization. Identity initialization reaches \textbf{84.4\%} held-out success at 3M steps, compared with 73.8\% for random initialization. The mean gain is 10.6 points (paired 95\% \(t\) interval from 1.9 to 19.3 points), and identity wins all five independent comparisons. The arms match before the first insertion. All 15 identity edits preserve the action mean on the logged probes, and the trajectories separate as training continues (Figure~\ref{fig:mt10-init}).
+Figure~\ref{fig:mt10-search} compares depth growth against replayed fixed-depth searches on MT10 across both widths (full table in Appendix~\ref{app:mt10}, Table~\ref{tab:mt10-widths}). At width 400, growing $1{\to}4$ reaches \textbf{87.6\%} held-out success at 0.201 estimated PFLOPs—within 1.4 pp of full grid search (\textbf{89.0\%} at 0.711 PFLOPs) using \textbf{28\%} of its compute, ahead of successive halving (\textbf{85.2\%} at 0.360 PFLOPs), and within 0.4 pp of prespecified depth 4 (88.0\% at 0.249 PFLOPs) at 19\% less compute. At width 128, growth reaches \textbf{76.2\%} at 0.112 PFLOPs (26\% of grid search's 0.440 PFLOPs for 81.0\%), beats fixed depth 4 (74.6\% at 0.117 PFLOPs), and trails successive halving by 1.6 pp (77.8\%) at 46\% less compute (0.112 vs.\ 0.206 PFLOPs).
 
-\begin{paperfigure}
+\paragraph{Equal-transition comparison.}
+At an equal 3M-transition budget (0.5M steps per depth plus 1.0M on the development winner), growth beats equal-step search replay by \textbf{+14.6 pp} at width 400 (87.6\% vs.\ 73.0\%, 95\% CI $[11.2, 18.0]$, 5/5) and \textbf{+14.4 pp} at width 128 (76.2\% vs.\ 61.8\%, 95\% CI $[4.8, 24.0]$, 5/5) at comparable estimated compute (0.201 vs.\ 0.189 PF at width 400; 0.112 vs.\ 0.111 PF at width 128). Appendix Figure~\ref{fig:fixeddepth} shows depth rankings reversing between 1M and 3M steps—a hazard for early-stopping selectors that single-run growth avoids.
+
+\paragraph{Policy continuity drives the gain.}
+On a separate matched width-400 cohort ($n=5$, distinct from the 87.6\% historical cohort above) sharing the identical $1{\to}4$ schedule and pre-edit 0.5M policy, varying only inserted-layer initialization isolates policy continuity (Figure~\ref{fig:mt10-init}). All 15 identity insertions preserve the probed action mean, whereas random insertions disrupt behavior and slow recovery. At 3M steps, identity reaches \textbf{84.4\%} versus \textbf{73.8\%} for random—a paired gain of \textbf{+10.6 pp} (95\% CI $[1.9, 19.3]$, 5/5 wins).
+
+\begin{figure}[t]
 \centering
-\includegraphics[width=.65\linewidth]{mt10-initialization.pdf}
-\caption{\textbf{MT10 layer initialization.} Mean held-out success across five paired training starts. Dotted lines mark insertions after the evaluations at 0.5M, 1M, and 1.5M steps. The paired interval for the endpoint difference is reported in the text.}
+\includegraphics[width=0.91\linewidth]{fig4-mt10-init.pdf}
+\caption{\textbf{Function-preserving initialization ablation on MT10 (separate matched width-400 cohort, $n=5$).} \textbf{(A)} Mean held-out success under the identical $1{\to}4$ schedule; vertical dotted lines mark layer insertions at 0.5M, 1.0M, and 1.5M steps. \textbf{(B)} Paired difference (Identity minus Random) across training, peaking immediately after the 1.0M insertion and finishing at $+10.6$ pp (95\% $t$-CI $[1.9, 19.3]$, 5/5 wins) at 3.0M steps.}
 \label{fig:mt10-init}
-\end{paperfigure}
+\end{figure}
 
-\clearpage
-\subsection{Growth under matched compute on MT50}
+\subsection{MT50: single-run growth versus compact-inclusive live search}\label{sec:mt50}
 
-The MT10 control tests the edit itself. To test the budget decision on MT50, we train growth and live search under the same 1.036-PFLOP cap. Growth reaches \textbf{67.4\%} held-out success versus 55.1\% for search over full-width actors, a mean gain of 12.25 points, with growth ahead in both paired comparisons (Figure~\ref{fig:curves}).
+Under a live 1.036-PFLOP cap on MT50 ($n=6$ matched starts), giving the $4{\to}2{\to}1$ selector access to growth's own compact rank-100 actor alongside depths $\{2,3,5\}$, delayed growth reaches \textbf{68.2\%} held-out success—decisively beating live search (\textbf{50.1\%}; \textbf{+18.1 pp}, 95\% CI $[13.5, 22.7]$, 6/6) and fixed depth two (\textbf{62.0\%}; \textbf{+6.2 pp}, 95\% CI $[3.8, 8.7]$, 6/6; Figure~\ref{fig:mt50-outcomes}). This aligns with our earlier $n=2$ full-width cohort (67.4\% vs.\ 55.1\%; Appendix~\ref{app:mt50-controls}, Figure~\ref{fig:historical-mt50}). In a single-policy bypass diagnostic, zeroing the learned residual branch drops that checkpoint from 72.4\% to 48.2\% on the same 1,000 resets, illustrating functional reliance in that policy.
 
-The price of selection is clearest when the architecture is the same. Search chooses depth two in both comparisons, and the winning actors receive 10M training transitions. Trained directly, the same architecture receives 12.5M transitions and reaches 60.8\%. The discarded pilots and selection evaluations consume 22.7\% of the budget, separate from the compute spent on the winner. Growth devotes all 12M of its transitions to one actor. Figure~\ref{fig:curves} starts the search curve at selection, once all three pilots and their evaluations have been charged.
-
-\begin{paperfigure}
-\noindent\begin{minipage}[t]{.59\linewidth}
-\vspace{0pt}\centering
-\includegraphics[width=\linewidth]{mt50-charged-compute-compact.pdf}
-\end{minipage}\hfill
-\begin{minipage}[t]{.38\linewidth}
-\vspace{6pt}\centering
-\textbf{Held-out success}\\[3pt]
-\begin{tabular}{@{}lr@{}}
-\toprule
-Strategy & Success (\%)\\
-\midrule
-Scheduled growth & 67.4\\
-Fixed depth 2 & 60.8\\
-Paid depth search & 55.1\\
-\addlinespace[2pt]
-Compact from start & 67.7\\
-\bottomrule
-\end{tabular}\\[3pt]
-Matched cap: 1.036 PFLOPs
-\end{minipage}
-\caption{\textbf{MT50 growth and live search under a shared cap.} Left: success from episodes completed during training, averaged over two independent training starts. The dotted guide marks insertion at 6M transitions. The open marker shows the winning pilot's online success at selection (0.352 PFLOPs), after charging all pilots and development scoring. Right: separate held-out endpoints. Scheduled growth beats paid search in both paired comparisons. Compact from start is the timing control.}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.90\linewidth]{fig5-mt50-training.pdf}
+\caption{\textbf{MT50 budget allocation and online learning curves at matched charged compute ($n=6$).} \textbf{(A)} Mean compute ledger for four-candidate live search: discarded pilots and development scoring consume 0.380 PFLOPs (36.7\% of the cap), leaving only 0.654 PFLOPs for the winning actor (0.146 pilot + 0.508 continuation). \textbf{(B)} Online rollout success plotted against cumulative charged FLOPs. The search curve begins at final selection (0.526 PFLOPs) once all pre-selection costs are charged; delayed growth and fixed depth 2 coincide prior to insertion at 0.501 PFLOPs. Separate held-out endpoints appear in Figure~\ref{fig:mt50-outcomes}.}
 \label{fig:curves}
-\end{paperfigure}
+\end{figure}
 
-\subsection{Insertion timing with a fixed final actor}
+\paragraph{Where the compute goes.}
+Figure~\ref{fig:curves} and Table~\ref{tab:mt50-main-budget} detail the compute debit of the live selector. Live search spends \textbf{36.7\%} of the compute cap (0.380 PFLOPs) on rejected pilots and development evaluations, leaving the winning policy with \textbf{8.42M} transitions (7,667 Adam steps) despite collecting 12.92M transitions across all candidates. By contrast, delayed growth devotes all \textbf{12.00M} transitions (11,780 Adam steps) to the single returned actor. Moreover, early development screening favors shallower candidates: search selects depth two in five of six starts and the compact actor once. Separately, full-budget training of each start's \emph{search-selected architecture} reaches 63.0\%—a \textbf{+12.8 pp} gain over live search (95\% CI $[8.5, 17.1]$, 6/6 wins; Figure~\ref{fig:mt50-outcomes}). Because full-budget direct training alters both the compute available to the returned policy and PPO update allocation at the promotion boundaries, we report this 12.8-pp performance contrast separately from the 36.7\% compute debit rather than decomposing the 18.1-pp growth gain into additive causal shares.
 
-To isolate insertion time, we hold the final actor fixed and vary when its two blocks are added. Moving the second insertion from 8M steps to 6M while keeping the first at 4M improves held-out success in both exploratory comparisons. In a follow-up, the 4M/6M schedule averages 70.1\% versus 69.2\% for the same actor with both blocks from the start, winning one of two comparisons (Table~\ref{tab:timing}).
+\paragraph{Separating architecture from timing.}
+Training growth's exact compact actor from initialization reaches \textbf{67.2\%} (11.50M transitions under the same cap); delayed growth leads by \textbf{+1.0 pp} (95\% CI $[-2.9, 4.9]$, 3/6 wins), leaving the timing difference uncertain. Thus our MT50 evidence establishes a strong gain over the live selector rather than over an oracle upfront compact actor.
 
-Timing also changes the cost of reaching a given level of performance. At 10M transitions, the staged and static two-block actors both average 63.3\% development success across three paired comparisons, with staging using 4.2\% fewer learner FLOPs (Appendix~\ref{app:mt50-controls}). The saving comes during training, before both actors deploy with the same inference cost.
+\paragraph{Breadth across all 50 tasks.}
+Appendix Figure~\ref{fig:mt50-task-breadth} confirms the gain over live search is broad: growth beats search on \textbf{35/50 tasks}, ties on 13 (mostly 0\% or 100\%), and trails on 2 (median $+10.8$ pp; mean $+13.2$ pp excluding the top 5 gains). Against compact-from-init, tasks are balanced (15 higher, 18 tied, 17 lower).
 
-\begin{papertable}
+\begin{table}[t]
 \centering
-\caption{\textbf{MT50 timing with the same final architecture.} Each study uses two independent training starts. Adding the second block earlier helped in both exploratory comparisons. Growth beat the control with both blocks present from the start in one of two follow-up comparisons.}
-\label{tab:timing}
-\begin{tabular}{@{}llr@{}}
+\caption{\textbf{MT50 compute allocation and held-out outcomes ($n=6$ matched starts, cap 1.036 PFLOPs).} Upper rows: unknown-architecture strategies; lower rows: prespecified-architecture controls.}
+\label{tab:mt50-main-budget}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lrrrrr@{}}
 \toprule
-Study & When blocks are added (steps) & Success (\%)\\
+Strategy & \shortstack{Charged\\(PFLOPs)} & \shortstack{Returned\\steps (M)} & \shortstack{Total\\steps (M)} & \shortstack{Deploy cost\\(kFLOPs/act)} & \shortstack{Held-out\\success (\%)} \\
 \midrule
-Exploratory & 4M, 8M & 68.00\\
-            & 4M, 6M & 69.85\\
-\addlinespace[2pt]
-Follow-up & Both from initialization & 69.2\\
-       & 4M, 6M & 70.1\\
+\multicolumn{6}{@{}l}{\textit{Unknown architecture (budgeted selection vs.\ single-run growth)}} \\
+Delayed growth (rank-100 at 6M) & 1.0357 & 12.00 & 12.00 & 554.4 & \textbf{68.2} \\
+Live architecture search ($4{\to}2{\to}1$) & 1.0345 & 8.42 & 12.92 & 421.1\textsuperscript{\dag} & 50.1 \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{Prespecified architecture (oracle / known upfront)}} \\
+Compact actor from initialization & 1.0358 & 11.50 & 11.50 & 554.4 & 67.2 \\
+Selected architecture trained directly & 1.0355 & 12.33 & 12.33 & 421.1\textsuperscript{\dag} & 63.0 \\
+Fixed depth 2 from initialization & 1.0354 & 12.50 & 12.50 & 394.4 & 62.0 \\
+\bottomrule
+\multicolumn{6}{@{}l}{\textsuperscript{\dag}Mean across five depth-2 selections (394.4 kFLOPs/act) and one compact selection (554.4 kFLOPs/act).}
+\end{tabular}%
+}
+\end{table}
+
+\subsection{MT50: insertion timing with a fixed final architecture}\label{sec:timing}
+
+Holding the final actor fixed at two serial rank-50 blocks under the 1.036-PFLOP cap, an exploratory $n=2$ grid (Figure~\ref{fig:timing}, top; Appendix Table~\ref{tab:timing-grid}) favored staggered 4M/6M (69.9\%) over 4M/8M (68.0\%, $+1.85$ pp, 2/2 wins) and initialization (66.1\%). Across three fresh matched starts fixing the first insertion at 4M and moving only the second from 8M to 6M (Figure~\ref{fig:timing}, bottom), held-out success rises from \textbf{66.1\%} to \textbf{67.8\%}—a paired gain of \textbf{+1.73 pp} (range $+0.9$ to $+2.5$ pp, \textbf{3/3 wins}). Both schedules collect 12M transitions while realized FLOPs (1.0349 vs.\ 1.0357 PF) and terminal Adam updates (11,687 vs.\ 11,780) differ slightly. This supports 4M/6M over 4M/8M for this actor rather than a universal earlier-is-better rule.
+
+At an equal 10M-transition budget ($n=3$), staged and static two-block actors both average \textbf{63.3\%} dev success while staging uses \textbf{4.2\%} fewer learner FLOPs (872.5 vs.\ 910.5 TFLOPs). Small-cohort Appendix~\ref{app:mt50-controls} ablations ($n=2$ each) also favor ReLU over linear ($+4.4$ pp) and SiLU ($+5.8$ pp) residual activations, and rank 100 over rank 200.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.90\linewidth]{fig6-mt50-timing.pdf}
+\caption{\textbf{Insertion timing for a fixed two-block (rank-50) MT50 actor at 1.036 PFLOPs.} All rows share the identical final architecture. \textbf{Top:} Exploratory timing grid ($n=2$ matched starts) across five insertion schedules; 4M/6M leads 4M/8M by $+1.85$ pp (2/2 wins). \textbf{Bottom:} Fresh confirmation ($n=3$ matched starts) holding the first block at 4M and moving only the second from 8M to 6M: held-out success increases from 66.1\% to 67.8\% ($+1.73$ pp, 3/3 wins, min--max range $+0.9$ to $+2.5$ pp).}
+\label{fig:timing}
+\end{figure}
+
+\subsection{Walker2d: transfer to continuous locomotion}\label{sec:walker}
+
+Walker2d tests whether the budget advantage transfers to single-task locomotion, a different PPO implementation, and a three-candidate menu $\{0, 1, 2\}$ built directly around the exact residual blocks that growth inserts. Table~\ref{tab:walker-fresh} reports the $n=6$ matched comparison under a 2.190-TFLOP cap, separating unknown-architecture strategies from prespecified controls.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Walker2d held-out return at 2.190 TFLOPs ($n=6$ matched starts, 10 shared resets per start).} Strategies are grouped into the unknown-architecture regime (main comparison) and prespecified-architecture controls (reference).}
+\label{tab:walker-fresh}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Strategy & Mean raw return & Paired $\Delta$ vs.\ growth & Growth wins \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Unknown architecture (budgeted selection vs.\ single-run growth)}} \\
+Staged growth (blocks at rounds 32, 96) & \textbf{3,322} & --- & --- \\
+Two-stage live search ($3{\to}2{\to}1$) & 2,964 & $-359$ & 4 / 6 \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Prespecified architecture (oracle / known upfront)}} \\
+Selected architecture trained directly & 3,167 & $-155$ & 5 / 6 \\
+Two blocks from initialization & 3,356 & $+34$ & 3 / 6 \\
 \bottomrule
 \end{tabular}
-\end{papertable}
+\end{table}
 
-\clearpage
-\subsection{Growing a Locomotion Policy}
+Across six starts, the live selector picks each architecture (0, 1, or 2 blocks) exactly twice and spends \textbf{19.1\%} of the compute cap (0.419 TFLOPs) on discarded pilots and scoring. Staged growth averages \textbf{3,322} held-out return versus \textbf{2,964} for two-stage live search (\textbf{+359} mean return, 4/6 starts). Full-budget direct training of whichever architecture search selected averages 3,167 (+203 over live search, 4/6 starts; staged growth leads it by +155 in 5/6 starts). Training the exact two-block final actor from initialization averages \textbf{3,356} versus \textbf{3,322} for staged growth ($-34$ return for growth, 3/6 starts, paired range $[-2{,}630, +2{,}556]$).
 
-Walker2d extends the search menu to include the same two-block actor that growth builds. Promoting only two actors after the first decision frees approximately 0.135 TFLOPs and improves on single-stage search by 799 mean return points. Under the same cap, staged growth earns \textbf{618 more return points} than two-stage search and wins two of three fresh comparisons (Table~\ref{tab:walker-main}). Appendix~\ref{app:walker-paid} reports the full search comparison and the result for a prespecified architecture.
+In an earlier pair of $n=3$ cohorts (Appendix~\ref{app:walker-paid}, Table~\ref{tab:walker-early}), two-stage search ($3{\to}2{\to}1$) improved over single-stage search ($3{\to}1$) by +799 return (2,487 vs.\ 1,687) by discarding weaker candidates earlier, yet still trailed staged growth (3,104). Those earlier cohorts also evaluated a prespecified zero-block shallow actor, which exhibited high variance across cohorts (2,300 vs.\ growth's 2,608 on the first cohort; 3,445 vs.\ 3,104 on the second; pooled $n=6$ mean 2,873 vs.\ 2,856 for growth)—indicating that a strong prespecified prior can outperform or track growth when known upfront, while staged growth led the tested live selectors on average across cohorts.
 
-\begin{papertable}
-\centering
-\caption{\textbf{Walker2d growth and search at approximately 2.190 TFLOPs.} Mean held-out return over three paired training starts. The arrows show how many candidates remain after each selection.}
-\label{tab:walker-main}
-\begin{tabular}{@{}lr@{}}
-\toprule
-Strategy & Mean raw return\\
-\midrule
-Staged growth & 3,104\\
-Two-stage search (\(3\to2\to1\)) & 2,487\\
-Single-stage search (\(3\to1\)) & 1,687\\
-\bottomrule
-\end{tabular}
-\end{papertable}
+\section{Related Work}
+
+\paragraph{Function-preserving network growth.}
+Net2Net \citep{chen2016net2net} and Network Morphism \citep{wei2016morphism} introduced function-preserving widening and deepening operators, while GradMax \citep{evci2022gradmax} optimizes remaining initialization freedom to maximize initial gradient norm. We use exact identity and zero-initialized residual morphisms inside PPO—maintaining strict policy continuity—to isolate budget allocation and insertion timing.
+
+\paragraph{Dynamic capacity and plasticity in RL.}
+GrowNN \citep{fehring2025growing} inserts identity layers into PPO on MiniHack and Ant alongside partial-run tuning. We complement this by evaluating single-run growth head-to-head against live multi-candidate search under an equalized FLOP cap and adding exact-topology controls. Related RL capacity methods target plasticity loss rather than depth search: Plasticity Injection \citep{nikishin2023plasticity}, Neuroplastic Expansion \citep{liu2025neuroplastic}, and Forget-and-Grow \citep{kang2025fog}. Evidence that deep residual networks unlock qualitative gains in goal-conditioned RL \citep{wang2025scaling} further motivates fixed-budget depth scaling.
+
+\paragraph{Budgeted architecture search.}
+Successive halving \citep{jamieson2016sh} and Hyperband \citep{li2018hyperband} allocate compute via multi-fidelity promotion. Our live search baselines instantiate this paradigm inside PPO—preserving winner weights and optimizer state in place—while charging every pilot, development forward, and continuation update to one compute ledger.
 
 \section{Discussion and Limitations}
 
-Growth puts the full training budget into one learner. That allocation has value when the alternative is financing several candidates. When the target architecture is known, the timing of its introduction becomes the decision. On MT50, training the compact actor from the start reaches 67.7\%, close to 67.4\% with a delayed insertion.
+\paragraph{Architecture discovery vs.\ insertion timing.}
+Under live compute-capped selection, multi-candidate selectors lose 19.1\% (Walker2d) to 36.7\% (MT50) of the budget to discarded pilots and scoring, explaining single-run growth's clear lead over live search on MT50 (+18.1 pp, 6/6) and average lead on Walker2d (+359, 4/6)—mirroring MT10 equal-step replays (+14.6 / +14.4 pp). Against training growth's exact final topology from initialization, differences are small and uncertain (+1.0 pp, 95\% CI $[-2.9, 4.9]$, 3/6 on MT50; $-34$, 3/6 on Walker2d), separating the search-avoidance benefit from any claim that delayed insertion universally beats an oracle upfront architecture.
 
-Our comparisons use PPO in simulation, finite candidate menus, and prespecified schedules. MT50 holds out reset keys within a common task and goal bank. The two paired MT50 runs estimate an effect for that candidate menu and budget. The precision of comparisons across runs depends on independent training repetitions \citep{agarwal2021precipice}. The compute ledger covers dense learner operations and selection forwards. The run-level comparison excludes the research cost of designing the growth schedule and search menu. Simulator cost, rollout inference, and deployment compute sit outside the learner charge. At deployment the grown MT50 actor uses 554,400 forward FLOPs per action versus 394,400 for the selected depth-two actor (Appendix~\ref{app:mt50-controls}).
+\paragraph{Compute scope, deployment cost, and limitations.}
+Findings are scoped to on-policy PPO in continuous control, finite menus, and prespecified schedules. Our ledger charges dense learner matrix operations and selection forwards, excluding simulator stepping, rollout inference, and offline schedule design. Deployment cost depends on final topology: the grown compact MT50 actor requires 554.4 kFLOPs/action versus 394.4 kFLOPs/action for the depth-2 actor selected in 5/6 starts (+41\% inference cost); an exploratory Walker2d retirement test (Appendix~\ref{app:retirement}) cut inference FLOPs/action by 15.7\% with +155 mean return (2/3 improved). Walker2d returns remain high-variance across starts \citep{agarwal2021precipice}, and MT50 held-out evaluations sample distinct resets from a shared goal bank.
 
-\begin{samepage}
-These results motivate practical rules for when and how much to grow under a fixed compute budget. Such rules could use a fixed schedule or adapt it using feedback from training. Charging the cost of measuring that feedback makes it possible to test whether the decision earns back the compute it consumes.
-\end{samepage}
+\paragraph{Toward budget-charged adaptive growth.}
+Exploratory Walker2d tests of development-triggered growth (Appendix~\ref{app:walker-adaptive}) average 3,629 and 3,579 across two $n=3$ cohorts, yet fail a reassignment control ($-98$ return vs.\ reassigned schedules) once probe evaluations are charged—highlighting the need for stronger per-run diagnostic signals that earn back their probe compute.
 
 \section{Conclusion}
 
-Growth makes depth a choice about how to train one policy. Function-preserving insertion carries the learned policy into a larger network, keeping the budget with the learner that will be deployed. This strategy beats the tested live selectors on MT50 and Walker2d. Training the compact MT50 actor from the start gives a similar result, so architecture choice and insertion timing deserve separate tests. The next step is to learn when to add capacity and charge the compute used to make that decision.
+Function-preserving depth growth turns policy depth selection into a single-run training schedule. Preserving the policy distribution, critic, and optimizer state keeps the full compute cap on the deployed actor—beating compact-inclusive live search on MT50 (+18.1 pp, 6/6), leading two-stage search on Walker2d (+359, 4/6), and beating equal-step replay on MT10 (+14.6 / +14.4 pp). Exact-topology controls perform comparably (68.2\% vs.\ 67.2\% on MT50; 3,322 vs.\ 3,356 on Walker2d), showing that avoiding search drives the main gain, while holding a two-block MT50 actor fixed reveals a consistent +1.73-pp timing gain (3/3 wins) from inserting the second block at 6M instead of 8M. Code and artifacts: \url{https://github.com/adlsdztony/depth-growth-vs-search}.
 
 \begingroup
 \urlstyle{same}
@@ -255,133 +317,201 @@ Growth makes depth a choice about how to train one policy. Function-preserving i
 
 \clearpage
 \appendix
-\section{Growth implementation and evaluation}\label{app:implementation}
-\paragraph{MT10.}
-We use the multi-task PPO learner based on the \href{https://github.com/NAIVlab/TOPPO}{TOPPO implementation} \citep{li2026toppo} on MuJoCo \citep{todorov2012mujoco}. The actor observes the state and a one-hot task index. The critic has three width-400 hidden layers, layer normalization \citep{ba2016layernorm}, and PopArt value normalization \citep{hessel2019popart}. Each collection contains 100{,}000 transitions across ten environments, followed by 16 PPO epochs with task-stratified minibatches of 3{,}125. Adam \citep{kingma2015adam} uses learning rate \(3\times10^{-4}\). We use discount 0.99, generalized advantage estimation with \(\lambda=0.97\) \citep{schulman2016gae}, policy clipping at 0.2, and an entropy coefficient of 0.005. Each evaluation runs one 500-step episode per goal and records whether success occurs. Goal indices 0--29 supply training, 30--39 development, and 40--49 held-out evaluation.
 
-\paragraph{MT50.}
-The actor and critic use ReLU. The critic has three width-400 hidden layers, LayerNorm, and PopArt with Welford statistics and a minimum standard deviation of 0.01. The actor observes a one-hot task identity. Fifty environments use version 2 of the Meta-World reward functions \citep{mclean2025metaworldplus} and 500-step episodes. Adam uses learning rate \(3\times10^{-4}\) and clips global gradient norm at 1.0. PPO uses discount 0.99, GAE parameter 0.97, policy clip 0.2, value clipping, task-stratified minibatches, and normalized advantages recomputed between repeats. Entropy and value coefficients are 0.005 and 0.001.
+\section{Implementation Details and Compute Ledger}\label{app:implementation}
 
-\paragraph{MT50 compute ledger.}
-Let \(n=500{,}000\) be the transitions in a collection, \(m=15{,}625\) the minibatch size, and \(u=31\) the minibatches per PPO repeat. Write \(F_a(d)\) and \(B_a(d)\) for actor forward and forward-plus-backward dense matmul FLOPs per state at architecture \(d\), with \(F_c,B_c\) defined analogously for the critic. A block with \(r\) repeats costs
+\paragraph{Meta-World MT10.}
+We build on the multi-task PPO implementation of TOPPO \citep{li2026toppo} in MuJoCo \citep{todorov2012mujoco}. The actor receives the state vector concatenated with a one-hot task ID. The critic is a fixed three-layer MLP of width 400 with LayerNorm \citep{ba2016layernorm} and PopArt value normalization \citep{hessel2019popart}. Each PPO round collects 100,000 transitions across ten environments and performs 16 PPO epochs with task-stratified minibatches of 3,125. Adam \citep{kingma2015adam} uses learning rate $3\times 10^{-4}$, discount $\gamma = 0.99$, GAE $\lambda = 0.97$ \citep{schulman2016gae}, policy clip $0.2$, and entropy coefficient $0.005$. Goals 0--29 are used for training, 30--39 for development selection, and 40--49 for held-out evaluation (one 500-step episode per goal).
+
+\paragraph{Meta-World MT50.}
+Both actor and critic use ReLU activations. The actor has hidden width 400 and observes a one-hot task identity; the fixed critic has three width-400 layers, LayerNorm, and PopArt with Welford statistics (minimum standard deviation 0.01). Fifty environments use Meta-World v2 reward functions \citep{mclean2025metaworldplus} and 500-step episodes. Adam uses learning rate $3\times 10^{-4}$ with global gradient norm clipped at 1.0. PPO uses $\gamma = 0.99$, GAE $\lambda = 0.97$, clip $0.2$, value clipping, task-stratified minibatches, advantages recomputed and normalized between repeats, entropy coefficient $0.005$, and value loss coefficient $0.001$.
+
+\paragraph{MT50 exact FLOP ledger.}
+Let $n = 500{,}000$ transitions per collection, $m = 15{,}625$ minibatch size, and $u = 31$ minibatches per PPO repeat. Write $F_a(d)$ and $B_a(d)$ for actor forward and forward-plus-backward dense matrix-multiplication FLOPs per state at architecture $d$, with $F_c, B_c$ defined analogously for the critic (counting multiply--add as two FLOPs). A collection with $r \le 16$ complete PPO repeats incurs
 \begin{equation}
- C(d,r)=nF_a(d)+r\left[mu\{B_a(d)+B_c+F_c\}+2nF_c\right].
+  C(d, r) = n F_a(d) + r\bigl[m u \bigl(B_a(d) + B_c + F_c\bigr) + 2 n F_c\bigr].
+  \label{eq:mt50-ledger}
 \end{equation}
-The first term evaluates the old actor for training. Multiplication and addition count as two operations. We admit complete repeats up to 16 per block, so endpoints can differ slightly. Development forwards count toward search. A retrospective recount that also charges actor rollout forwards puts all four original MT50 endpoints within 0.18\%.
+The leading term computes old-policy log-probabilities for training. Because only complete repeats are admitted under the cap, realized endpoint charges can differ slightly below $B$. Development evaluation actor forward passes are charged directly to the search arm. A retrospective audit that additionally charges rollout inference forwards places all four original MT50 endpoints within 0.18\% of one another.
 
-\section{MT10 search and initialization controls}\label{app:mt10}
+\section{Extended MT10 Results and Controls}\label{app:mt10}
 
-The historical estimate charges \(2P\) for rollout and \(16\times6P\) for PPO per transition, with \(P\) the active actor and critic parameter count. The full grid ranks all four candidates at 3M steps. Successive halving trains four candidates to 0.5M steps, promotes two to 1.5M, and continues one to 3M. Both selectors rank candidates by development success. The equal-step replay trains four 0.5M-step pilots and assigns another 1M steps to the development winner, whose archived 1.5M held-out checkpoint supplies the result. Growth leads this replay by 14.6 points at width 400 (paired 95\% interval: 11.2 to 18.0) and 14.4 at width 128 (4.8 to 24.0). At width 400 the two strategies use 0.201 and 0.189 estimated PFLOPs. The grid, halving, and equal-step replay reuse original trajectories.
+Figure~\ref{fig:tasks} illustrates the ten Meta-World MT10 manipulation tasks (policies observe compact state vectors rather than pixels), and Figure~\ref{fig:mt10-identity-edit} diagrams the full-width identity insertion operator (Eq.~\ref{eq:identity}).
 
-\begin{papertable}
+\begin{figure}[htbp]
 \centering
-\caption{\textbf{MT10 success and estimated compute by actor width.} Means over five original training starts at each width.}
+\includegraphics[width=.84\linewidth]{static/mt10_real.png}
+\caption{\textbf{The ten Meta-World MT10 manipulation tasks.} A single multi-task policy learns reaching, object manipulation, and articulated fixture control from state observations.}
+\label{fig:tasks}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figA1-identity-edit.pdf}
+\caption{\textbf{Full-width identity insertion in MT10.} Because the preceding hidden representation $h$ follows a ReLU ($h \ge 0$), inserting a bias-free identity layer followed by ReLU yields $\operatorname{ReLU}(Ih) = h$, leaving $\pi(a \mid s)$ invariant at insertion.}
+\label{fig:mt10-identity-edit}
+\end{figure}
+
+\paragraph{Historical FLOP estimate and search replays.}
+MT10 follows the historical parameter-based estimate charging $2P$ FLOPs for rollout forward and $16 \times 6P$ FLOPs for PPO updates per transition, where $P$ is the active actor-plus-critic parameter count. Full grid search trains all four fixed depths to 3M steps and selects by development success. Successive halving trains all four depths to 0.5M steps, promotes two to 1.5M, and continues one to 3M. The equal-step replay trains four 0.5M-step pilots and assigns 1M additional steps to the development winner (evaluating its archived 1.5M checkpoint). Table~\ref{tab:mt10-widths} summarizes all strategies across widths 400 and 128.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{MT10 held-out success and estimated learner compute by actor width ($n=5$ matched starts).}}
+\label{tab:mt10-widths}
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
  & \multicolumn{2}{c}{Width 400} & \multicolumn{2}{c}{Width 128}\\
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Strategy & Success (\%) & PFLOPs & Success (\%) & PFLOPs\\
+Strategy & Success (\%) & Est.\ PFLOPs & Success (\%) & Est.\ PFLOPs\\
 \midrule
-Grow to depth four & 87.6 & 0.201 & 76.2 & 0.112\\
-Fixed depth four & 88.0 & 0.249 & 74.6 & 0.117\\
-Full grid search & 89.0 & 0.711 & 81.0 & 0.440\\
+Grow $1{\to}4$ (0.5M, 1M, 1.5M) & 87.6 & 0.201 & 76.2 & 0.112\\
+Fixed depth 4 (prespecified) & 88.0 & 0.249 & 74.6 & 0.117\\
+\midrule
+Full grid search replay & 89.0 & 0.711 & 81.0 & 0.440\\
 Successive halving replay & 85.2 & 0.360 & 77.8 & 0.206\\
+Equal-step search replay (3M steps) & 73.0 & 0.189 & 61.8 & 0.111\\
 \bottomrule
 \end{tabular}
-\end{papertable}
+\end{table}
 
-\begin{paperfigure}
+Figure~\ref{fig:fixeddepth} displays fixed-depth MT10 learning curves at width 400, illustrating rank reversal between 1M steps (where depth 3 leads) and 3M steps (where depth 4 overtakes depth 3). Figure~\ref{fig:mt10-tasks} breaks down 3M-step held-out success across all ten tasks, sorted by task difficulty. On peg insertion, depth-$1{\to}4$ growth reaches 100\% versus 76\% for fixed depth 4; on pushing, fixed depth 4 reaches 88\% versus 64\% for growth; pick-and-place remains challenging for both (16\%).
+
+\paragraph{Separate initialization ablation cohort.}
+In Figure~\ref{fig:mt10-init} (Section~\ref{sec:mt10}), both arms insert the same bias-free linear layer at 0.5M, 1.0M, and 1.5M steps; the identity arm sets $W=I$ whereas the random arm retains PyTorch's default seeded initializer, evaluated over 100 held-out episodes per arm. Its 84.4\% identity endpoint originates from an independent matched cohort distinct from the 87.6\% historical growth cohort in Table~\ref{tab:mt10-widths}.
+
+\begin{figure}[t]
 \centering
-\includegraphics[width=.69\linewidth]{w400/curves_success_test.png}
-\caption{\textbf{Fixed-depth MT10 learning curves at width 400.} The rank ordering can change as training progresses. Lines and bands show means and ranges across five training runs.}
+\includegraphics[width=\linewidth]{figA2-mt10-fixed-curves.pdf}
+\caption{\textbf{Fixed-depth MT10 learning curves at width 400 (mean $\pm$ SE, $n=5$).} The best-performing depth shifts during training, illustrating why early pilot rankings can misselect the final winner.}
 \label{fig:fixeddepth}
-\end{paperfigure}
+\end{figure}
 
-The separate matched experiment inserts the same bias-free linear layer in both arms. The identity arm replaces its weights with an identity matrix; the random arm keeps the seeded PyTorch linear initializer. Each evaluation uses 100 held-out episodes per arm. Its 84.4\% identity endpoint comes from a different cohort than the 87.6\% historical growth result. The public \href{https://github.com/backprop07/depth-growth-vs-search/tree/2dd1cd33855f7e0f8b05e6ecd83769f6f5ef4e7e}{GitHub reproduction artifact (2dd1cd3)} records the aggregate endpoints and pins the \href{https://github.com/cedriiiiic/depth-growth-vs-search/blob/8b62ae20501d044fd4a63c285dd4224f1e12e438/extras/mt10-init-ablation/results.json}{source outcomes}.
-
-\paragraph{Variation across tasks.}
-Figure~\ref{fig:mt10-tasks} shows the endpoint averages for individual tasks in the original width-400 experiments. Growth to depth four reaches 100\% on peg insertion, compared with 76\% for fixed depth four. On pushing, the fixed actor reaches 88\%, compared with 64\% for growth. Pick-and-place remains difficult for both at 16\%.
-
-\begin{paperfigure}
+\begin{figure}[t]
 \centering
-\includegraphics[width=.94\linewidth]{w400/per_task.png}
-\caption{\textbf{Held-out MT10 success by task.} Cells report percentages averaged over five independent training runs at width 400 and three million steps. The random-insertion row is the original depth-three control.}
+\includegraphics[width=\linewidth]{figA3-mt10-pertask.pdf}
+\caption{\textbf{MT10 held-out success by task at width 400 and 3M steps ($n=5$).} Tasks are ordered from hardest (left) to easiest (right). Middle rows include the primary $1{\to}4$ schedule alongside historical depth-3 growth schedules at early (0.2M/0.4M), mid (0.5M/1M), and late (1M/2M) insertions; the bottom row shows the historical depth-3 random-initialization control.}
 \label{fig:mt10-tasks}
-\end{paperfigure}
+\end{figure}
 
-\section{MT50 search accounting and timing controls}\label{app:mt50-controls}
+\section{MT50 Search Accounting, Earlier Cohort, and Ablations}\label{app:mt50-controls}
 
-The selector spends 117.395, 117.376, and 117.083 TFLOPs on depth-two, -three, and -five pilots. The final pilot collections use 13, 6, and 13 optimizer repeats out of 16. The selector ranks 250 development reset keys, breaking ties in favor of shallower depth. Depth two wins both comparisons and continues without restarting. Rejected pilots cost 234.459 TFLOPs per comparison and development scoring costs 0.308 TFLOPs.
+\subsection{Compact-inclusive live search protocol ($n=6$)}
 
-\begin{papertable}
+The four-candidate selector enforces cumulative learner caps of 117.4~TFLOPs at Stage 1 ($4{\to}2$) and 146.15~TFLOPs at Stage 2 ($2{\to}1$), scoring active candidates on distinct 250-episode development panels. Tie-breaking prioritizes shallower/cheaper deployment: depth 2, compact, depth 3, depth 5. Final selection occurs after charging a mean of 0.526~PFLOPs (range 0.5258--0.5264) across all pilots and development evaluations. Across all four arms and six starts, total realized charges lie tightly in $[1.0332, 1.0358]$~PFLOPs under the 1.0359-PFLOP cap. The five depth-2 winners receive 8.5M transitions each (394.4 kFLOPs/action); the single compact winner receives 8.0M transitions (554.4 kFLOPs/action). Direct full-budget controls match the search pilots identically through the common early prefix before selection boundaries truncate pilot repeats. Figure~\ref{fig:mt50-task-breadth} shows the full per-task distribution across all 50 tasks.
+
+\begin{figure}[t]
 \centering
-\caption{\textbf{Allocation and deployment cost in the original MT50 comparison.} Total transitions include work on discarded pilots.}
-\begin{tabular}{@{}lrrr@{}}
+\includegraphics[width=\linewidth]{fig7-mt50-breadth.pdf}
+\caption{\textbf{Per-task held-out MT50 differences across all 50 tasks ($n=6$ starts, 20 episodes per task per start).} \textbf{(A)} Delayed growth leads live search broadly across the suite (35 higher, 13 tied, 2 lower). \textbf{(B)} Against its own compact final architecture trained from initialization, per-task differences are centered near zero.}
+\label{fig:mt50-task-breadth}
+\end{figure}
+
+\subsection{Earlier three-candidate full-width selector ($n=2$)}
+
+Prior to expanding the search menu to include the compact actor, we ran a separate $n=2$ one-stage ($3{\to}1$) comparison over full-width depths $\{2, 3, 5\}$ under the same 1.036-PFLOP cap (Figure~\ref{fig:historical-mt50}, Table~\ref{tab:mt50-old}). The selector spends 117.4, 117.4, and 117.1~TFLOPs on the depth-2, -3, and -5 pilots (13, 6, and 13 terminal repeats), incurring 234.5~TFLOPs in rejected pilots and 0.308~TFLOPs in development scoring (22.7\% overhead). Depth 2 wins both starts and reaches 55.1\% held-out success versus 67.4\% for delayed growth, 60.8\% for fixed depth 2, and 67.7\% for the compact actor from initialization.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figA4-mt50-historical.pdf}
+\caption{\textbf{Online trajectories for the earlier MT50 three-candidate full-width cohort ($n=2$).} Separate from the six-start compact-inclusive study in Figure~\ref{fig:curves}; the open marker denotes selection at 0.352~PFLOPs.}
+\label{fig:historical-mt50}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Earlier MT50 full-width cohort ($n=2$, cap 1.036 PFLOPs).}}
+\label{tab:mt50-old}
+\begin{tabular}{@{}lrrrr@{}}
 \toprule
-Strategy & \shortstack{Returned learner\\steps (M)} & \shortstack{Total\\steps (M)} & \shortstack{kFLOPs\\per action}\\
+Strategy & \shortstack{Returned\\steps (M)} & \shortstack{Total\\steps (M)} & \shortstack{Deploy cost\\(kFLOPs/act)} & \shortstack{Held-out\\success (\%)} \\
 \midrule
-Scheduled residual growth & 12.0 & 12.0 & 554.4\\
-Same residual from initialization & 11.5 & 11.5 & 554.4\\
-Fixed depth two & 12.5 & 12.5 & 394.4\\
-Paid depth search & 10.0 & 12.5 & 394.4\\
+Delayed residual growth & 12.0 & 12.0 & 554.4 & 67.4 \\
+Live full-width search ($3{\to}1$) & 10.0 & 12.5 & 394.4 & 55.1 \\
+\midrule
+Compact actor from initialization & 11.5 & 11.5 & 554.4 & 67.7 \\
+Fixed depth 2 from initialization & 12.5 & 12.5 & 394.4 & 60.8 \\
 \bottomrule
 \end{tabular}
-\end{papertable}
+\end{table}
 
-\paragraph{Timing and activation.}
-At 10M transitions, across three matched development measurements the staged and static two-block actors both average 63.3\% success. Staging uses 872.5 TFLOPs, compared with 910.5 for static. This equal-data measurement is separate from the held-out budget-matched comparison. In separate two-comparison tests at matched dense matrix cost, ReLU improves on a linear residual by 4.4 points and on SiLU by 5.8 points.
+\subsection{Timing grid, activation, rank, and bypass ablations}
 
-\begin{papertable}
+In the fresh $n=3$ timing study (Section~\ref{sec:timing}), both the 4M/6M and 4M/8M schedules execute 12M transitions under the shared 1.036-PFLOP cap, while realized learner FLOPs (1.0349 vs.\ 1.0357~PFLOPs) and terminal PPO updates differ (16 repeats per round through 11.5M steps, then 9 vs.\ 12 terminal repeats; 11,687 vs.\ 11,780 Adam steps). Table~\ref{tab:timing-grid} reports the separate earlier $n=2$ exploratory timing grid holding the two rank-50 blocks fixed across all rows; in a separate $n=2$ follow-up, 4M/6M reached 70.1\% versus 69.2\% for both blocks from initialization (1/2 wins).
+
+\begin{table}[t]
 \centering
-\caption{\textbf{Exploratory MT50 timing grid.} Both blocks and the final actor are the same across all rows.}
+\caption{\textbf{Exploratory MT50 timing grid ($n=2$ matched starts).} All rows share the identical final two-block (rank-50 each) actor architecture.}
+\label{tab:timing-grid}
 \begin{tabular}{@{}lr@{}}
-\toprule Schedule & Held-out success (\%)\\ \midrule
-Both from initialization & 66.1\\
-Both at 4M & 68.7\\
-Both at 6M & 68.1\\
-At 4M and 6M & 69.9\\
-At 4M and 8M & 68.0\\
+\toprule
+Insertion schedule (transitions) & Held-out success (\%) \\
+\midrule
+Both blocks from initialization & 66.1 \\
+Both blocks at 4M & 68.7 \\
+Both blocks at 6M & 68.1 \\
+Staggered at 4M and 6M & 69.9 \\
+Staggered at 4M and 8M & 68.0 \\
 \bottomrule
 \end{tabular}
-\end{papertable}
+\end{table}
 
-\section{Walker2d search and adaptive growth}\label{app:walker}
+\paragraph{Exploratory mechanistic ablations.}
+Three small-cohort diagnostic checks explore how the compact residual block behaves on MT50:
+\begin{itemize}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \textbf{Residual activation ($n=2$ each):} At matched dense-matmul FLOPs, ReLU led a linear residual branch by \textbf{+4.4 pp} (2/2 wins) and SiLU by \textbf{+5.8 pp} (2/2 wins) on these two-start exploratory cohorts; this favors ReLU among the tested alternatives without establishing that nonlinear composition is universally essential.
+  \item \textbf{Residual bottleneck rank ($n=2$):} Under the shared 1.036-PFLOP cap, rank 100 led rank 200 on both tested starts (63.7\% vs.\ 62.4\% and 62.3\% vs.\ 60.4\%), consistent with a capacity-versus-update-count tradeoff on these two starts.
+  \item \textbf{Single-policy branch bypass ($n=1$ diagnostic):} On one trained 6M-growth checkpoint evaluated across 1,000 paired resets, zeroing the learned residual branch drops held-out success from \textbf{72.4\%} to \textbf{48.2\%} (252 intact-only successes vs.\ 10 bypass-only), demonstrating functional reliance in that trained policy rather than a general benefit of depth across runs.
+\end{itemize}
+
+\section{Walker2d Protocol, Earlier Cohorts, and Adaptive Triggers}\label{app:walker}
+
 \subsection{Search over residual architectures}\label{app:walker-paid}
 
-We use Tianshou PPO with a width-256 actor, a fixed critic, training-only observation and discounted-return normalization, and rank-32 residuals. Collections contain 2{,}048 transitions, with minibatches of 256 and four repeats at full blocks. Staged growth inserts at rounds 32 and 96. Single-stage search trains all candidates to approximately 276.6 GFLOPs. Two-stage search first scores all three near 141 GFLOPs and promotes two to approximately 276 GFLOPs each. Each selection uses ten matched development resets, with distinct panels at the two stages and at final evaluation. Ties favor the shallower actor. A qualification run verified live handoff against uninterrupted training. On the fresh cohort the two selectors reuse the same growth and shallow controls.
+Walker2d experiments use Tianshou PPO with a width-256 actor, fixed critic, training-only observation and discounted-return normalization, and rank-32 bottleneck residuals. Each round collects 2,048 transitions and performs four PPO epochs with minibatches of 256. Staged growth inserts residual blocks at rounds 32 and 96. Single-stage search ($3{\to}1$) trains all three candidates ($\{0,1,2\}$ blocks) to $\approx 276.6$~GFLOPs; two-stage search ($3{\to}2{\to}1$) scores all three at $\approx 141$~GFLOPs and advances two to $\approx 276$~GFLOPs. Selection uses distinct 10-reset development panels with shallower tie-breaking; live handoff was verified against uninterrupted training.
 
-\begin{papertable}
+In the $n=6$ matched study (Table~\ref{tab:walker-fresh}), paired differences for staged growth span $[-1{,}706, +1{,}984]$ against live search (mean $+359$, 4/6 wins) and $[-2{,}630, +2{,}556]$ against two blocks from initialization (mean $-34$, 3/6 wins). Table~\ref{tab:walker-early} reports the two earlier $n=3$ cohorts (plus their $n=6$ pooled means) comparing one-stage search, two-stage search, staged growth, and a prespecified zero-block shallow actor.
+
+\begin{table}[t]
 \centering
-\caption{\textbf{Complete Walker2d search comparisons.} Three independent training comparisons per cohort, with ten shared held-out resets within each comparison.}
-\begin{tabular}{@{}lrr@{}}
-\toprule Strategy & Original cohort & Fresh cohort\\ \midrule
-Staged growth & 2,608 & 3,104\\
-Single-stage search & 2,506 & 1,687\\
-Two-stage search & --- & 2,487\\
-Prespecified shallow & 2,300 & 3,445\\
+\caption{\textbf{Earlier Walker2d cohorts ($n=3$ each, 10 shared held-out resets per start, cap 2.190 TFLOPs).} Pooled column averages strategies evaluated identically across both three-start cohorts ($n=6$).}
+\label{tab:walker-early}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Strategy & Cohort 1 ($n=3$) & Cohort 2 ($n=3$) & Pooled ($n=6$) \\
+\midrule
+Staged growth & 2,608 & 3,104 & 2,856 \\
+Two-stage live search ($3{\to}2{\to}1$) & --- & 2,487 & --- \\
+Single-stage live search ($3{\to}1$) & 2,506 & 1,687 & 2,097 \\
+\midrule
+Prespecified shallow (0 blocks) & 2,300 & 3,445 & 2,873 \\
 \bottomrule
 \end{tabular}
-\end{papertable}
+\end{table}
 
-\subsection{Using development feedback to trigger growth}
-The adaptive strategy evaluates six fixed development resets every 16 PPO rounds, from round 32 through round 192. It inserts a rank-32 block after two consecutive intervals with median paired improvement at most 100 and at least four of six improvements no greater than 100. It requires mean development return of at least 500 and enough budget for 64 more collections with the enlarged actor. The controls insert at round 128 or stay shallow. The 2.1902-TFLOP strategy cap includes probe and edit forwards. Each comparison uses twelve matched held-out resets.
+\subsection{Development-triggered adaptive growth}\label{app:walker-adaptive}
 
-\begin{papertable}
+We explored an adaptive trigger on Walker2d that evaluates six fixed development resets every 16 PPO rounds from round 32 through round 192. It inserts a rank-32 block after two consecutive intervals where median paired improvement is at most 100 and at least four of six resets improve by at most 100, subject to mean development return $\ge 500$ and remaining budget for at least 64 collections. All probe and edit forward FLOPs are charged to the shared 2.190-TFLOP cap; final evaluation uses twelve matched held-out resets (Table~\ref{tab:walker-adaptive}).
+
+\begin{table}[t]
 \centering
-\caption{\textbf{Walker2d growth triggered by development return.} Mean held-out return over three comparisons per cohort.}
+\caption{\textbf{Exploratory Walker2d development-triggered growth ($n=3$ per cohort).}}
+\label{tab:walker-adaptive}
 \begin{tabular}{@{}lrr@{}}
-\toprule Strategy & Initial cohort & Confirmation\\ \midrule
-Development-triggered growth & 3,629 & 3,579\\
-Scheduled insertion & 3,378 & 3,468\\
-Always shallow & 3,369 & 3,090\\
+\toprule
+Strategy & Initial cohort & Confirmation cohort \\
+\midrule
+Development-triggered growth & 3,629 & 3,579 \\
+Scheduled insertion (round 128) & 3,378 & 3,468 \\
+Always shallow (0 blocks) & 3,369 & 3,090 \\
 \bottomrule
 \end{tabular}
-\end{papertable}
+\end{table}
 
-A reassignment control tests whether feedback selects useful growth times for the learner generating it. The control pays for the same probe schedule and uses insertion decisions reassigned across learners in advance. Across six comparisons the feedback rule wins twice, loses once, and ties three times with identical decisions and training traces. Its mean return is 98 points lower. The comparison isolates whether the learner benefits from tailoring insertion to its own feedback, a separate question from the performance of the growth rule as a whole.
+To test whether feedback tailors insertion timing to each specific learner, a reassignment control pays for the exact same probe schedule but applies insertion decisions reassigned across learners in advance. Across six matched comparisons, the feedback-triggered rule wins twice, loses once, and ties three times (making identical decisions), averaging 98 return points lower overall. While the rule outperforms always-shallow controls on average, this negative reassignment check highlights the need for stronger per-run diagnostic signals that earn back their probe compute.
 
-\section{Removing a residual block before deployment}\label{app:retirement}
+\section{Pre-Deployment Block Retirement}\label{app:retirement}
 
-In Walker2d, a 24-round linear fade reduces the newer residual's output to zero before its removal at round 192. Compared with retaining both blocks at matched learner compute, the fade improves mean return by 155 points and wins two of three paired comparisons. The smaller actor uses 15.7\% fewer FLOPs per action. Mean FLOPs per episode fall by 11.6\%, reflecting both the cheaper action and changes in episode length.
+Because added residual blocks increase inference FLOPs at deployment, we ran an exploratory retirement experiment on Walker2d ($n=3$ matched starts). Starting 24 rounds before round 192, a linear scale factor fades the second residual block's output smoothly to zero, after which the block is excised cleanly without disturbing the policy. At matched learner compute against retaining both blocks, retirement yielded \textbf{15.7\%} fewer forward FLOPs per action (and 11.6\% fewer mean FLOPs per episode, accounting for episode length changes) and \textbf{+155} mean held-out return across three matched starts (2 of 3 improved).
 
 \end{document}

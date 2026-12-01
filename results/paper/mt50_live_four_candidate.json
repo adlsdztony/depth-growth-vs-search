@@ -1,0 +1,112 @@
+{
+  "n_starts": 6,
+  "heldout_keys_per_start": 1000,
+  "cap_pf": 1.0358754,
+  "winner_counts": {
+    "compact": 1,
+    "plain2": 5
+  },
+  "mean_success_pct": {
+    "selected_direct": 62.95,
+    "compact": 67.21666666666667,
+    "delayed": 68.18333333333334,
+    "plain2": 61.95,
+    "paid": 50.11666666666667
+  },
+  "growth_contrasts": {
+    "paid": {
+      "mean_pp": 18.066666666666666,
+      "wins": 6,
+      "ties": 0,
+      "min_pp": 12.599999999999994,
+      "max_pp": 23.800000000000004,
+      "paired_t95_pp": [
+        13.46172841032466,
+        22.671604923008672
+      ]
+    },
+    "compact": {
+      "mean_pp": 0.9666666666666686,
+      "wins": 3,
+      "ties": 0,
+      "min_pp": -2.799999999999997,
+      "max_pp": 7.400000000000006,
+      "paired_t95_pp": [
+        -2.9186080757899235,
+        4.851941409123261
+      ]
+    },
+    "plain2": {
+      "mean_pp": 6.233333333333331,
+      "wins": 6,
+      "ties": 0,
+      "min_pp": 3.200000000000003,
+      "max_pp": 10.399999999999991,
+      "paired_t95_pp": [
+        3.791355753847162,
+        8.6753109128195
+      ]
+    }
+  },
+  "selected_direct_minus_paid": {
+    "mean_pp": 12.833333333333334,
+    "wins": 6,
+    "ties": 0,
+    "min_pp": 6.600000000000001,
+    "max_pp": 17.800000000000004,
+    "paired_t95_pp": [
+      8.52851473893277,
+      17.138151927733897
+    ]
+  },
+  "mean_ledger": {
+    "discarded_training_pf": 0.37960815416666666,
+    "selection_forwards_pf": 0.0005058,
+    "debit_pf": 0.38011395416666666,
+    "winning_training_pf": 0.6543942916666666
+  },
+  "mean_debit_pct_cap": 36.694949427958875,
+  "insertion_pf": 0.5007288,
+  "final_selection_mean_pf": 0.52612500625,
+  "final_selection_range_pf": [
+    0.5258071875,
+    0.526442825
+  ],
+  "rung_targets_cumulative_tf": [
+    117.4,
+    146.15
+  ],
+  "tie_break": "Tie priority: depth two, compact, depth three, depth five.",
+  "strategy_means": {
+    "delayed": {
+      "charged_pf": 1.03574505,
+      "returned_steps_m": 12.0,
+      "all_steps_m": 12.0,
+      "adam_steps": 11780
+    },
+    "compact": {
+      "charged_pf": 1.03581765,
+      "returned_steps_m": 11.5,
+      "all_steps_m": 11.5,
+      "adam_steps": 11284
+    },
+    "plain2": {
+      "charged_pf": 1.0353980875,
+      "returned_steps_m": 12.5,
+      "all_steps_m": 12.5,
+      "adam_steps": 12307
+    },
+    "paid": {
+      "charged_pf": 1.0345082458333332,
+      "returned_steps_m": 8.416666666666666,
+      "all_steps_m": 12.916666666666666,
+      "adam_steps": 7667.333333333333
+    }
+  },
+  "actual_charge_range_pf": [
+    1.0331777,
+    1.03581765
+  ],
+  "uncertainty": "Paired t interval across independent training starts; descriptive at n=6.",
+  "curve_rule": "Equal-start means of linearly interpolated online rollout success, within each arm's shared observed cost support. For search the observed support starts at final selection; losing pilots and all selection forwards are included on every plotted x coordinate."
+}
