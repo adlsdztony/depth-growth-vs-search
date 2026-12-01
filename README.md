@@ -15,10 +15,11 @@ depth-growth reproduce
 depth-growth reproduce --paper             # additionally requires Tectonic
 ```
 
-The default output is `build/paper/`: four vector figures, numeric tables, and, with
-`--paper`, the canonical `main.pdf`. Figure and table reproduction is CPU-only,
-consumes shipped aggregates, and does not launch training. Each artifact maps to a
-named recipe in [the paper manifest](results/paper/manifest.json). For example:
+The default output is `build/paper/`: eleven vector figures, numeric tables, and, with
+`--paper`, the canonical `main.pdf` compiled strictly against those freshly generated
+figures. Figure and table reproduction is CPU-only, consumes shipped aggregates, and does
+not launch training. Each artifact maps to a named recipe in
+[the paper manifest](results/paper/manifest.json). For example:
 
 ```bash
 depth-growth show mt50_search
@@ -39,11 +40,15 @@ depth-growth run mt50_timing -- --out runs/mt50-timing --seed 901 --uuid GPU-...
 depth-growth smoke walker2d_live -- --out runs/walker-smoke
 ```
 
-`mt50_search` and `walker2d_search` map to the published aggregate comparisons.
-`mt50_timing` and `mt50_paid_live` expose the timing pair and the original plain-depth
-selector. The compact-inclusive 4→2→1 study is not part of the released evidence.
-The native Walker2d commands reproduce both selectors. For their matched comparison,
-use the same training start in the one- and two-rung recipes and separate output directories.
+`mt50_search` and `walker2d_search` map to the published aggregate comparisons (including
+the four-candidate MT50 live selector, fresh MT50 timing confirmation, and fresh Walker2d
+study). For native retraining, `mt50_paid_live` exposes the earlier three-candidate
+one-rung plain-depth selector and `mt50_timing` exposes the static-versus-4M/6M two-block
+timing pair; the later four-candidate compact-inclusive selector and 4M/6M-versus-4M/8M
+confirmation are reproduced from shipped aggregates in `results/paper/`.
+The native Walker2d commands reproduce both one- and two-rung selectors. For their matched
+comparison, use the same training start in the one- and two-rung recipes and separate
+output directories.
 
 ## Find the right part of the artifact
 

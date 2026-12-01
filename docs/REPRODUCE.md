@@ -9,9 +9,9 @@ differences; it does not translate the MT10 estimate into the MT50 ledger.
 | --- | --- | --- |
 | `mt10_search` | Historical aggregate and one-rung **log replay** | Distinct held-out goal configurations; estimated learner FLOPs or equal training interactions as labelled |
 | `mt10_growth` | Native MT10 identity insertion | Same historical setup; native smoke is a small CPU run, not a reported training replicate |
-| `mt50_search` | Aggregate completed one-rung plain-depth selector comparison | Matched reset keys within one goal bank; charged learner matrix operations plus all selection forwards |
-| `mt50_paid_live` | Native one-rung selector over plain depths 2, 3 and 5 | All pilot learning and selection forwards are charged; winner continues live |
-| `mt50_timing` | Native compact two-block timing pair | Same final actor and matched learner cap; the two schedules can collect different numbers of transitions |
+| `mt50_search` | Aggregate four-candidate ($n=6$) and earlier three-candidate ($n=2$) MT50 selector comparisons | Matched reset keys within one goal bank; charged learner matrix operations plus all selection forwards |
+| `mt50_paid_live` | Native one-rung selector over plain depths 2, 3 and 5 (earlier $3{\to}1$ cohort) | All pilot learning and selection forwards are charged; winner continues live |
+| `mt50_timing` | Native static-vs-4M/6M compact two-block pair (4M/6M-vs-4M/8M confirmation is reproduced from shipped aggregates) | Same final actor and matched learner cap; the two schedules can collect different numbers of transitions |
 | `walker2d_search` | Aggregate one- and two-rung comparisons | Same matched reset panel and total charged cap for each within-start contrast |
 | `walker2d_live` | Native one-rung search and corresponding controls | Fixed shallow and staged growth on the same budget; disjoint development and assessment resets |
 | `walker2d_multirung` | Native two-rung search | Second disjoint development panel; pair with `walker2d_live` using the same training start |

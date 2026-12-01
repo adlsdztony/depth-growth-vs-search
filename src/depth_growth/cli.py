@@ -64,10 +64,8 @@ def main(argv=None):
                 for p in (root / "report").iterdir():
                     if p.is_file() and p.suffix in (".tex", ".sty", ".bib", ".cls"):
                         shutil.copyfile(p, report / p.name)
-                # Keep source figures available in the isolated TeX build.
-                report_figures = root / "report" / "figures"
-                if report_figures.is_dir():
-                    shutil.copytree(report_figures, report / "figures")
+                # Compile strictly against freshly generated figures from build_submission.py.
+                (report / "figures").symlink_to(out / "figures", target_is_directory=True)
                 (scratch / "figures").symlink_to(root / "figures", target_is_directory=True)
                 (scratch / "build/paper").mkdir(parents=True)
                 for directory in ("figures", "tables"):

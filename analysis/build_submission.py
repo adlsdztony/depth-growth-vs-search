@@ -93,6 +93,36 @@ def build_tables(output):
             ))
     write_csv(output / "walker2d_search.csv", rows)
 
+    four = read_json("mt50_live_four_candidate.json")
+    rows = [("strategy", "n", "heldout_success_pct", "charged_pflop", "returned_steps_m", "all_steps_m")]
+    for key, label in (
+        ("delayed", "Delayed growth (rank-100 at 6M)"),
+        ("paid", "Live architecture search (4->2->1)"),
+        ("compact", "Compact actor from initialization"),
+        ("plain2", "Fixed depth 2 from initialization"),
+    ):
+        sm = four["strategy_means"][key]
+        rows.append((label, four["n_starts"], four["mean_success_pct"][key],
+                     sm["charged_pf"], sm["returned_steps_m"], sm["all_steps_m"]))
+    rows.append(("Selected architecture trained directly (derived)", four["n_starts"],
+                 four["mean_success_pct"]["selected_direct"], "", "", ""))
+    write_csv(output / "mt50_four_candidate.csv", rows)
+
+    sup = read_json("supplement_timing_walker.json")
+    tc = sup["mt50_timing_confirmation"]
+    write_csv(output / "mt50_timing_confirmation.csv", [
+        ("schedule", "n", "heldout_success_pct", "learner_flops", "adam_steps"),
+        ("4M and 6M", tc["paired_starts"], tc["earlier"]["success_pct"],
+         tc["earlier"]["learner_flops"], tc["earlier"]["total_adam_steps"]),
+        ("4M and 8M", tc["paired_starts"], tc["later"]["success_pct"],
+         tc["later"]["learner_flops"], tc["later"]["total_adam_steps"]),
+    ])
+    wk = sup["walker_same_budget"]
+    write_csv(output / "walker2d_fresh.csv", [
+        ("strategy", "n", "mean_heldout_return"),
+        *((k, wk["paired_starts"], v) for k, v in wk["mean_heldout_return"].items()),
+    ])
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -101,11 +131,9 @@ def main():
     figures, tables = (args.output / part for part in ("figures", "tables"))
     for directory in (figures, tables):
         directory.mkdir(parents=True, exist_ok=True)
-    from paper_figures import render_all
-    from paper_mt50_controls import render as render_controls
+    from build_paper_figures import render_all
 
     render_all(figures)
-    render_controls()
     build_tables(tables)
 
 

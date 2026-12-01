@@ -8,6 +8,7 @@ colorblind-safe scientific palette.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 from pathlib import Path
@@ -27,8 +28,8 @@ import make_figures as archived
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "results" / "paper"
 RUNS_DIR = ROOT / "results" / "runs"
+archived.RUNS = RUNS_DIR
 OUT = ROOT / "report" / "figures"
-OUT.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------
 # Unified NeurIPS visual language (5.5 in text width, colorblind-safe palette)
@@ -94,10 +95,15 @@ def apply_style() -> None:
 
 
 def save_pdf(fig: plt.Figure, name: str) -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{name}.pdf"
     fig.savefig(path, metadata={"CreationDate": None, "Creator": "depth-growth-vs-search"})
     plt.close(fig)
-    print(f"wrote {path.relative_to(ROOT)}")
+    try:
+        rel = path.relative_to(ROOT)
+    except ValueError:
+        rel = path
+    print(f"wrote {rel}")
 
 
 # ---------------------------------------------------------------------------
@@ -201,7 +207,7 @@ def build_fig1_method() -> None:
     b.plot([68.0, 73.8], [0.24, 0.24], color=TEAL, lw=0.95, zorder=2)
     arrow(b, 73.8, 0.24, 73.8, 0.44, TEAL)
 
-    txt(b, 49.5, 0.015, r"At insertion: $h_{\mathrm{new}} = h$ exactly;  first update: $\nabla_U \mathcal{L} = g\,\mathrm{ReLU}(Dh)^\top \neq 0$",
+    txt(b, 49.5, 0.015, r"At insertion: $h_{\mathrm{new}} = h$ exactly;  first update: $\nabla_U \mathcal{L} = g\,\mathrm{ReLU}(Dh)^\top$",
         ha="center", fontsize=7.0, color=TEAL)
 
     save_pdf(fig, "fig1-method")
@@ -280,6 +286,7 @@ def build_fig3_mt10_compute() -> None:
         for r in cohort:
             by_seed.setdefault(r["seed"], {})[r["key"]] = r
         paths = {k: [] for k in ("growth", "grid", "halving", "d4")}
+        eq_scores = []
         req = [*archived.FIXED, "early4"]
         for arms in by_seed.values():
             if not all(k in arms for k in req):
@@ -289,6 +296,8 @@ def build_fig3_mt10_compute() -> None:
             fl = {(k, s): archived.cum_flops(arms[k], s) for k in req for s in checkpoints}
             alive = sorted(archived.FIXED, key=lambda k: -dev[k, r1])[:2]
             win = max(alive, key=lambda k: dev[k, r2])
+            eq_win = min(archived.FIXED, key=lambda k: (-dev[k, r1], archived.FIXED.index(k)))
+            eq_scores.append(tst[eq_win, r2] * 100)
             s1 = sum(fl[k, r1] for k in archived.FIXED)
             s2 = s1 + sum(fl[k, r2] - fl[k, r1] for k in alive)
             g, gr, sh, d4 = [], [], [], []
@@ -316,6 +325,8 @@ def build_fig3_mt10_compute() -> None:
             y = arr[:, :, 1].mean(0)
             se = arr[:, :, 1].std(0, ddof=1) / np.sqrt(arr.shape[0])
             out[k] = (x, y, se)
+        eq_arr = np.array(eq_scores)
+        out["equal_se"] = (float(eq_arr.mean()), float(eq_arr.std(ddof=1) / np.sqrt(len(eq_arr))))
         return out
 
     fig, axes = plt.subplots(1, 2, figsize=(W_NEURIPS, 2.52), sharex=False, sharey=True)
@@ -344,7 +355,7 @@ def build_fig3_mt10_compute() -> None:
             "d4": (0.152, 91.0, "left"),
             "halving": (0.235, 84.5, "left"),
             "grid": (0.440, 89.5, "center"),
-            "equal": (0.111, 55.0, "center"),
+            "equal": (0.111, 52.8, "center"),
         },
     }
 
@@ -376,10 +387,13 @@ def build_fig3_mt10_compute() -> None:
                     mec="white", mew=0.6, elinewidth=1.0, capsize=2.0, zorder=5)
         pts["d4"] = ((xd4[-1], yd4[-1]), f"{yd4[-1]:.1f}%", BLUE)
 
-        # Equal-step replay endpoint
+        # Equal-step replay endpoint with SE bar
         eq = strat["equal_step_search_replay"]
+        eq_mean, eq_se = curves["equal_se"]
+        assert abs(eq_mean - eq["success_pct"]) < 1e-6
         p_eq = (eq["learner_pflop"], eq["success_pct"])
-        ax.scatter(*p_eq, s=42, marker="P", color=INDIGO, edgecolors="white", linewidths=0.6, zorder=6)
+        ax.errorbar(p_eq[0], p_eq[1], yerr=eq_se, fmt="P", color=INDIGO, ms=5.4,
+                    mec="white", mew=0.6, elinewidth=1.0, capsize=2.0, zorder=6)
         pts["equal"] = (p_eq, f"{p_eq[1]:.1f}%", INDIGO)
 
         for key, (pt, text, color) in pts.items():
@@ -932,18 +946,33 @@ def build_figA4_mt50_historical() -> None:
     save_pdf(fig, "figA4-mt50-historical")
 
 
+def render_all(output_dir: Path | None = None) -> None:
+    global OUT
+    previous = OUT
+    if output_dir is not None:
+        OUT = Path(output_dir)
+    OUT.mkdir(parents=True, exist_ok=True)
+    try:
+        build_fig1_method()
+        build_fig2_mt50_outcomes()
+        build_fig3_mt10_compute()
+        build_fig4_mt10_init()
+        build_fig5_mt50_training()
+        build_fig6_mt50_timing()
+        build_fig7_mt50_breadth()
+        build_figA1_identity_edit()
+        build_figA2_mt10_fixed_curves()
+        build_figA3_mt10_pertask()
+        build_figA4_mt50_historical()
+    finally:
+        OUT = previous
+
+
 def main() -> None:
-    build_fig1_method()
-    build_fig2_mt50_outcomes()
-    build_fig3_mt10_compute()
-    build_fig4_mt10_init()
-    build_fig5_mt50_training()
-    build_fig6_mt50_timing()
-    build_fig7_mt50_breadth()
-    build_figA1_identity_edit()
-    build_figA2_mt10_fixed_curves()
-    build_figA3_mt10_pertask()
-    build_figA4_mt50_historical()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "report" / "figures")
+    args = parser.parse_args()
+    render_all(args.output_dir)
 
 
 if __name__ == "__main__":
