@@ -1,0 +1,9 @@
+{
+  "display": "Means on exact shared observed compute grids, not interpolated training observations.",
+  "independent_training_runs": 2,
+  "heldout_resets_per_comparison": 1000,
+  "paid_search_usable_after_pf": 0.3521619,
+  "growth_inserted_after_pf": 0.5007288,
+  "paid_search_preselection": "No returned winner. Pilot learner FLOPs and development forwards are charged.",
+  "scope": "Online curves; matched held-out evaluations exist only at endpoints."
+}

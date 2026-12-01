@@ -1,0 +1,15 @@
+recipe_id = "mt50_paid_live"
+kind = "training"
+protocol = "mt50"
+backend = "metaworld"
+description = "Native one-rung paid MT50 selector over plain depths 2, 3, and 5"
+cost_model = "charged_dense_learner_matmul_flops"
+strategies = ["live_search"]
+
+[evaluation]
+split = "paired held-out reset keys within the common goal bank"
+selection = "native live continuation, not log replay"
+charged_cap = 1035875400000000
+
+[options]
+variant = "paid_search"

@@ -1,0 +1,242 @@
+{
+  "version": 2,
+  "output_root": "build/paper",
+  "build_command": "python3 analysis/build_submission.py --output build/paper",
+  "input_root": "results/paper",
+  "artifacts": [
+    {
+      "path": "figures/fig1-method.pdf",
+      "recipes": [
+        "mt50_search"
+      ],
+      "inputs": [],
+      "role": "Method schematic; shared-budget protocol and bottleneck residual insertion."
+    },
+    {
+      "path": "figures/fig2-mt50-outcomes.pdf",
+      "recipes": [
+        "mt50_search"
+      ],
+      "inputs": [
+        "mt50_live_four_candidate.json"
+      ],
+      "role": "MT50 four-candidate live search held-out contrasts (n = 6)."
+    },
+    {
+      "path": "figures/fig3-mt10-compute.pdf",
+      "recipes": [
+        "mt10_search"
+      ],
+      "inputs": [
+        "mt10_aggregates.json"
+      ],
+      "role": "MT10 held-out success vs. estimated learner compute at widths 400 and 128."
+    },
+    {
+      "path": "figures/fig4-mt10-init.pdf",
+      "recipes": [],
+      "inputs": [
+        "mt10_initialization_matched.json"
+      ],
+      "role": "Matched MT10 Grow 1->4 initialization rerun trajectories and paired gain."
+    },
+    {
+      "path": "figures/fig5-mt50-training.pdf",
+      "recipes": [
+        "mt50_search"
+      ],
+      "inputs": [
+        "mt50_live_four_candidate.json",
+        "mt50_live_four_candidate_curves.csv"
+      ],
+      "role": "MT50 live-search compute ledger and online trajectories on shared charged compute."
+    },
+    {
+      "path": "figures/fig6-mt50-timing.pdf",
+      "recipes": [
+        "mt50_timing"
+      ],
+      "inputs": [
+        "mt50_controls_aggregate.json",
+        "supplement_timing_walker.json"
+      ],
+      "role": "MT50 fixed two-block exploratory timing grid (n = 2) and fresh confirmation (n = 3)."
+    },
+    {
+      "path": "figures/fig7-mt50-breadth.pdf",
+      "recipes": [
+        "mt50_search"
+      ],
+      "inputs": [
+        "mt50_task_breadth.json"
+      ],
+      "role": "Per-task held-out MT50 differences across all 50 tasks (n = 6)."
+    },
+    {
+      "path": "figures/figA1-identity-edit.pdf",
+      "recipes": [
+        "mt10_growth"
+      ],
+      "inputs": [],
+      "role": "Appendix schematic of bias-free identity layer insertion in MT10."
+    },
+    {
+      "path": "figures/figA2-mt10-fixed-curves.pdf",
+      "recipes": [
+        "mt10_search"
+      ],
+      "inputs": [
+        "mt10_aggregates.json"
+      ],
+      "role": "Appendix fixed-depth MT10 learning curves at width 400 (mean +/- SE, n = 5)."
+    },
+    {
+      "path": "figures/figA3-mt10-pertask.pdf",
+      "recipes": [
+        "mt10_search"
+      ],
+      "inputs": [
+        "mt10_aggregates.json"
+      ],
+      "role": "Appendix MT10 per-task held-out success heatmap at width 400."
+    },
+    {
+      "path": "figures/figA4-mt50-historical.pdf",
+      "recipes": [
+        "mt50_search"
+      ],
+      "inputs": [
+        "aggregate_learning_curves.csv",
+        "aggregate_learning_curves_metadata.json"
+      ],
+      "role": "Appendix earlier MT50 three-candidate full-width cohort online trajectories (n = 2)."
+    },
+    {
+      "path": "tables/mt10_search.csv",
+      "recipes": [
+        "mt10_search"
+      ],
+      "inputs": [
+        "mt10_aggregates.json"
+      ],
+      "role": "Historical full grid, same-final-depth control, and equal-step search replay."
+    },
+    {
+      "path": "tables/mt10_search_rows.tex",
+      "recipes": [
+        "mt10_search"
+      ],
+      "inputs": [
+        "mt10_aggregates.json"
+      ],
+      "role": "Paper table fragment; archived full learner budget, displayed at manuscript precision."
+    },
+    {
+      "path": "tables/mt10_initialization.csv",
+      "recipes": [],
+      "inputs": [
+        "mt10_initialization_matched.json"
+      ],
+      "role": "Separate matched Grow 1->4 initialization rerun."
+    },
+    {
+      "path": "tables/mt50_four_candidate.csv",
+      "recipes": [
+        "mt50_search"
+      ],
+      "inputs": [
+        "mt50_live_four_candidate.json"
+      ],
+      "role": "Headline MT50 four-candidate live search outcomes and compute allocation (n = 6)."
+    },
+    {
+      "path": "tables/mt50_timing_confirmation.csv",
+      "recipes": [
+        "mt50_timing"
+      ],
+      "inputs": [
+        "supplement_timing_walker.json"
+      ],
+      "role": "Fresh MT50 4M/6M vs. 4M/8M timing confirmation (n = 3)."
+    },
+    {
+      "path": "tables/mt50_search.csv",
+      "recipes": [
+        "mt50_search"
+      ],
+      "inputs": [
+        "aggregate_learning_curves.csv",
+        "aggregate_learning_curves_metadata.json",
+        "static_residual_aggregate.json"
+      ],
+      "role": "Earlier three-candidate MT50 full-width cohort endpoints (n = 2)."
+    },
+    {
+      "path": "tables/mt50_allocation.csv",
+      "recipes": [
+        "mt50_search"
+      ],
+      "inputs": [
+        "numeric_tables.json"
+      ],
+      "role": "Earlier three-candidate MT50 allocation table."
+    },
+    {
+      "path": "tables/mt50_timing.csv",
+      "recipes": [
+        "mt50_timing"
+      ],
+      "inputs": [
+        "mt50_controls_aggregate.json"
+      ],
+      "role": "Exploratory MT50 timing-grid means (n = 2)."
+    },
+    {
+      "path": "tables/mt50_controls.csv",
+      "recipes": [
+        "mt50_timing"
+      ],
+      "inputs": [
+        "mt50_controls_aggregate.json"
+      ],
+      "role": "Activation and second-insertion contrasts (n = 2)."
+    },
+    {
+      "path": "tables/walker2d_fresh.csv",
+      "recipes": [
+        "walker2d_search"
+      ],
+      "inputs": [
+        "supplement_timing_walker.json"
+      ],
+      "role": "Fresh Walker2d matched-budget comparison (n = 6)."
+    },
+    {
+      "path": "tables/walker2d_search.csv",
+      "recipes": [
+        "walker2d_search"
+      ],
+      "inputs": [
+        "walker_paid_aggregate.json"
+      ],
+      "role": "Earlier Walker2d one- and two-rung selector cohorts."
+    },
+    {
+      "path": "tables/walker2d_timing.csv",
+      "recipes": [],
+      "inputs": [
+        "numeric_tables.json"
+      ],
+      "role": "Archived timing contrasts, outside training recipes."
+    },
+    {
+      "path": "tables/walker2d_metric.csv",
+      "recipes": [],
+      "inputs": [
+        "numeric_tables.json"
+      ],
+      "role": "Archived metric-triggered contrasts, outside training recipes."
+    }
+  ],
+  "mt10_refresh_command": "python3 analysis/export_mt10_aggregates.py --output results/paper/mt10_aggregates.json"
+}

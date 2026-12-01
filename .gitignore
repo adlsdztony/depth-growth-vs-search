@@ -28,3 +28,8 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# Unified artifact outputs and local package metadata
+/build/
+*.egg-info/
+.pytest_cache/

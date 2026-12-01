@@ -1,0 +1,14 @@
+recipe_id = "mt10_search"
+kind = "analysis"
+protocol = "mt10"
+backend = "metaworld"
+description = "MT10 grid-search trade-off and equal-step replay"
+cost_model = "estimated_learner_flops_or_equal_training_steps"
+strategies = ["fixed", "scheduled_growth", "search_replay"]
+
+[evaluation]
+split = "held-out goal configurations"
+selection = "archived validation scores"
+
+[options]
+training_steps = 3000000

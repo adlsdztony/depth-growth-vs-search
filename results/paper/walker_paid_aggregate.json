@@ -1,0 +1,111 @@
+{
+  "initial": {
+    "n_training_comparisons": 3,
+    "strategy_means": {
+      "staggered": 2608.3761787876338,
+      "paid": 2505.9399603797488,
+      "shallow": 2300.0186954959786
+    },
+    "mean_paired_change": {
+      "paid": 102.4362184078853,
+      "shallow": 308.35748329165517
+    },
+    "wins": {
+      "paid": 2,
+      "shallow": 1
+    },
+    "selected_topology_counts": {
+      "shallow": 1,
+      "static_two": 2
+    },
+    "same_deployment_graph_n": 2,
+    "same_deployment_graph_growth_wins": 1,
+    "maximum_charged_budget_spread_percent": 0.0601002377030202
+  },
+  "replication": {
+    "n_training_comparisons": 3,
+    "strategy_means": {
+      "staggered": 3104.3624422002586,
+      "paid": 1687.419597416805,
+      "shallow": 3445.438861388208
+    },
+    "mean_paired_change": {
+      "paid": 1416.9428447834537,
+      "shallow": -341.0764191879495
+    },
+    "wins": {
+      "paid": 2,
+      "shallow": 1
+    },
+    "selected_topology_counts": {
+      "shallow": 1,
+      "static_two": 2
+    },
+    "same_deployment_graph_n": 2,
+    "same_deployment_graph_growth_wins": 2,
+    "maximum_charged_budget_spread_percent": 0.05494752060337671
+  },
+  "both": {
+    "n_training_comparisons": 6,
+    "strategy_means": {
+      "staggered": 2856.369310493946,
+      "paid": 2096.6797788982767,
+      "shallow": 2872.7287784420932
+    },
+    "mean_paired_change": {
+      "paid": 759.6895315956695,
+      "shallow": -16.35946794814717
+    },
+    "wins": {
+      "paid": 4,
+      "shallow": 2
+    },
+    "selected_topology_counts": {
+      "shallow": 2,
+      "static_two": 4
+    },
+    "same_deployment_graph_n": 4,
+    "same_deployment_graph_growth_wins": 3
+  },
+  "multirung": {
+    "n_training_comparisons": 3,
+    "strategy_means": {
+      "multirung": 2486.76885436736,
+      "single_rung": 1687.419597416805,
+      "staggered_growth": 3104.3624422002586,
+      "shallow": 3445.438861388208
+    },
+    "mean_paired_change": {
+      "paid": 617.5935878328986
+    },
+    "wins": {
+      "paid": 2
+    },
+    "mean_discarded_learner_flops": {
+      "multirung": 417409444522.6667,
+      "single_rung": 553171025920,
+      "staggered_growth": 0,
+      "shallow": 0
+    },
+    "mean_selection_actor_flops": {
+      "multirung": 1750461440,
+      "single_rung": 1065277269.3333334,
+      "staggered_growth": 0,
+      "shallow": 0
+    },
+    "architecture_choice_counts": {
+      "multirung": {
+        "shallow": 0,
+        "static_one": 1,
+        "static_two": 2
+      },
+      "single_rung": {
+        "shallow": 1,
+        "static_one": 0,
+        "static_two": 2
+      }
+    },
+    "charged_cap": 2190164885504,
+    "paired_heldout_resets_per_fit": 10
+  }
+}

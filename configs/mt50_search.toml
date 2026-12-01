@@ -1,0 +1,15 @@
+recipe_id = "mt50_search"
+kind = "analysis"
+protocol = "mt50"
+backend = "metaworld"
+description = "Completed charged plain-depth search and static compact comparison"
+cost_model = "charged_dense_learner_matmul_flops"
+strategies = ["fixed", "scheduled_growth", "live_search"]
+
+[evaluation]
+split = "paired held-out reset keys within the common goal bank"
+selection = "live plain-depth selector; compact pilot check is development-only"
+
+[options]
+charged_cap = 1035875400000000
+candidate_depths = [2, 3, 5]

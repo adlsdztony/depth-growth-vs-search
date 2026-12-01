@@ -1,0 +1,17 @@
+recipe_id = "mt50_timing"
+kind = "training"
+protocol = "mt50"
+backend = "metaworld"
+description = "Two rank-50 blocks from initialization vs adding them at 4M and 6M"
+cost_model = "charged_dense_learner_matmul_flops"
+strategies = ["fixed", "scheduled_growth"]
+
+[evaluation]
+split = "paired held-out reset keys within the common goal bank"
+
+charged_cap = 1035875400000000
+rank = 50
+birth_at = [4000000, 6000000]
+
+[options]
+variant = "timing_pair"

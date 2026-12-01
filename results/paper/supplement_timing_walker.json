@@ -1,0 +1,30 @@
+{
+  "mt50_timing_confirmation": {
+    "paired_starts": 3,
+    "evaluation_episodes_per_start": 1000,
+    "common_cap_flops": 1035875400000000,
+    "final_transitions": 12000000,
+    "final_actor_parameters": 277804,
+    "block_ranks": [50, 50],
+    "earlier": {"insert_millions": [4, 6], "success_pct": 67.83333333333333, "learner_flops": 1034860637500000, "terminal_ppo_repeats": 9, "total_adam_steps": 11687},
+    "later": {"insert_millions": [4, 8], "success_pct": 66.1, "learner_flops": 1035745050000000, "terminal_ppo_repeats": 12, "total_adam_steps": 11780},
+    "earlier_minus_later_pp": 1.7333333333333334,
+    "earlier_wins": 3,
+    "paired_range_pp": [0.9, 2.5]
+  },
+  "walker_same_budget": {
+    "paired_starts": 6,
+    "evaluation_episodes_per_start": 10,
+    "common_cap_flops": 2190164885504,
+    "mean_heldout_return": {
+      "staged_growth": 3322.3123, "live_search": 2963.7025,
+      "direct_search_selected": 3167.1286, "two_blocks_from_initialization": 3356.3816
+    },
+    "selected_counts_zero_one_two": [2, 2, 2],
+    "mean_discarded_learner_tflop": 0.417558342315,
+    "mean_selection_tflop": 0.001831545003,
+    "staged_minus_paid": {"mean": 358.6098, "wins": 4, "range": [-1705.6178, 1984.0624]},
+    "direct_selected_minus_paid": {"mean": 203.4261, "wins": 4, "range": [-1856.7073, 1335.3281]},
+    "staged_minus_exact_static": {"mean": -34.0692, "wins": 3, "range": [-2629.6154, 2556.0997]}
+  }
+}

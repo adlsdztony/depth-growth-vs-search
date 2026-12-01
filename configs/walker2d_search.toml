@@ -1,0 +1,13 @@
+recipe_id = "walker2d_search"
+kind = "analysis"
+protocol = "walker2d"
+backend = "mujoco"
+description = "Live one- and two-rung search over static residual actors"
+cost_model = "charged_dense_learner_matmul_flops"
+strategies = ["fixed", "scheduled_growth", "live_search"]
+
+[evaluation]
+split = "paired held-out resets disjoint from each development panel"
+
+[options]
+charged_cap = 2190164885504

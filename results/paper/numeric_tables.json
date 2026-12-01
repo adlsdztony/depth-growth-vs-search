@@ -1,0 +1,24 @@
+{
+  "mt50_allocation.csv": [
+    ["strategy", "returned_learner_transitions_m", "total_strategy_transitions_m", "charged_learner_pflop_rounded", "actor_kflop_per_action"],
+    ["Delayed residual", 12, 12, 1.036, 554.4],
+    ["Residual from initialization", 11.5, 11.5, 1.036, 554.4],
+    ["Prespecified depth two", 12.5, 12.5, 1.035, 394.4],
+    ["Budgeted depth search", 10, 12.5, 1.036, 394.4]
+  ],
+  "walker2d_timing.csv": [
+    ["comparator", "budget", "mean_return_change_rounded", "staged_wins", "n"],
+    ["Same actor, both at start", "short", -450, 2, 3],
+    ["Same actor, both at start", "long", 929, 3, 3],
+    ["Shallow throughout", "short", 111, 1, 3],
+    ["Shallow throughout", "long", 492, 2, 3],
+    ["Both inserted at midpoint", "short", -254, 1, 3],
+    ["Both inserted at midpoint", "long", 692, 2, 3]
+  ],
+  "walker2d_metric.csv": [
+    ["strategy", "initial_mean_return_rounded", "confirmation_mean_return_rounded", "n_per_cohort"],
+    ["Development-triggered growth", 3629, 3579, 3],
+    ["Scheduled insertion", 3378, 3468, 3],
+    ["Always shallow", 3369, 3090, 3]
+  ]
+}

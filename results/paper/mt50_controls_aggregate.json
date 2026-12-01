@@ -1,0 +1,73 @@
+{
+  "schedule": {
+    "static": {
+      "insertion_m": [
+        0,
+        0
+      ],
+      "mean_pct": 67.625
+    },
+    "staged": {
+      "insertion_m": [
+        4,
+        6
+      ],
+      "mean_pct": 69.95
+    },
+    "mean_pp": 2.325,
+    "wins": 3,
+    "pairs": 4
+  },
+  "effects": {
+    "second_insertion": {
+      "mean_pp": 1.85,
+      "wins": 2,
+      "pairs": 2
+    },
+    "relu_vs_linear": {
+      "mean_pp": 4.35,
+      "wins": 2,
+      "pairs": 2
+    },
+    "relu_vs_silu": {
+      "mean_pp": 5.75,
+      "wins": 2,
+      "pairs": 2
+    }
+  },
+  "grid": [
+    {
+      "schedule": "From initialization",
+      "mean_pct": 66.1
+    },
+    {
+      "schedule": "Both at 4M",
+      "mean_pct": 68.7
+    },
+    {
+      "schedule": "Both at 6M",
+      "mean_pct": 68.1
+    },
+    {
+      "schedule": "At 4M and 6M",
+      "mean_pct": 69.85
+    },
+    {
+      "schedule": "At 4M and 8M",
+      "mean_pct": 68.0
+    }
+  ],
+  "timing_cohorts": {
+    "exploratory": {
+      "n": 2,
+      "wins": 2
+    },
+    "locked": {
+      "n": 2,
+      "wins": 1,
+      "ties": 0,
+      "mean_pct": 70.1,
+      "static_mean_pct": 69.2
+    }
+  }
+}
